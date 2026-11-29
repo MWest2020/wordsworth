@@ -63,6 +63,7 @@ wordsworth-release-deleted-keys = "wordsworth.release_deleted:main"
 wordsworth-seal-originals = "wordsworth.seal_originals:main"
 wordsworth-keyservice = "wordsworth.keyservice.serve:main"
 wordsworth-keyservice-init = "wordsworth.keyservice.bootstrap:main"
+wordsworth-maintenance = "wordsworth.maintenance_cli:main"
 
 [build-system]
 requires = ["uv_build>=0.11.15,<0.12.0"]
