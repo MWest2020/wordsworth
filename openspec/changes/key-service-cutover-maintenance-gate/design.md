@@ -7,6 +7,14 @@ builds, and it builds on `maintenance.py` from that change.
 
 ## The gate
 
+`MaintenanceGate` and `declares_maintenance` live in a new module,
+`read_gate_maintenance.py`, and are re-exported from `read_gate`, so the public
+names `read_gate.MaintenanceGate` and `read_gate.declares_maintenance` do not
+change. This keeps `read_gate.py` (161 lines today) under 200 lines without
+trimming unrelated prose. The precondition is hard: `maintenance.py` must
+already be on `main` from `key-service-cutover-maintenance` (#576); this change
+does not write it.
+
 - `read_gate.MaintenanceGate(session_factory)` is a `Gate` subclass named
   `maintenance`. Its call opens a short session and calls
   `maintenance.refuse_if_on`, turning `MaintenanceOn` into status `503`, header
