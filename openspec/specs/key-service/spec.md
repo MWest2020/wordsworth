@@ -340,3 +340,101 @@ names its cause or the document's existence or state.
   document
 - **THEN** the audit stream is unchanged and the captured logs are the same
   for each apart from the document id
+
+### Requirement: Both kinds of driver implement one interface of operations
+
+wordsworth's in-process driver and its key service driver SHALL implement the
+same interface of three operations: `pseudonymise(document_id, domain, items)`
+returning one token per item in item order, `open_original(document_id,
+object_key, purpose)` returning the original's plaintext, and
+`delete_document(document_id)` returning the counts of keys, tokens, mappings
+and grants removed. The interface SHALL NOT be `KeyProvider` or
+`MappingStore`. Reveal and seal are not part of it. A service driver SHALL
+expose no operation that returns key material or ciphertext. In both drivers
+wordsworth SHALL read the sealed bytes of an original from its own object
+store. `purpose` SHALL be one of a fixed list equal to the key service's, and
+any other purpose SHALL be refused before anything is read or sent.
+
+Both drivers SHALL raise the same exception for the same refusal: an unknown
+object key or another document's object key, sealed bytes that do not open,
+and a purpose outside the list. The refusals only the service can give (a
+domain conflict, a deleted document, a rate limit, any other refusing status)
+and the service being unreachable SHALL each have their own exception.
+
+The interface SHALL state a transaction contract. The in-process driver SHALL
+work in the caller's database session, leave its mapping rows buffered for
+the caller to store and link, and not commit, so its effect is rolled back
+when the caller rolls back. A service driver SHALL commit in the key service's
+own transaction before it answers, so its effect is not undone by a later
+rollback of the caller. A caller SHALL NOT assume that an operation shares its
+transaction.
+
+The driver SHALL be chosen by configuration, with the in-process driver as
+the default. While no caller is wired to the interface, selecting the service
+driver SHALL refuse to start.
+
+#### Scenario: One contract, both drivers
+
+- **WHEN** the contract tests run against the in-process and the service
+  driver with the same key vault
+- **THEN** both return one token per item in item order, the same plaintext,
+  the same deletion counts and the same exception for each shared refusal
+
+#### Scenario: A purpose outside the list is refused before anything happens
+
+- **WHEN** `open_original` is called with a purpose that is not on the list
+- **THEN** both drivers refuse it without reading the object store or calling
+  the key service
+
+#### Scenario: The in-process driver rolls back with the caller
+
+- **WHEN** an operation runs through the in-process driver and the caller then
+  rolls back its transaction
+- **THEN** the effect of the operation is gone
+
+#### Scenario: The service driver does not roll back with the caller
+
+- **WHEN** an operation has returned through the service driver and the caller
+  then rolls back its own transaction
+- **THEN** the effect of the operation stays in the key service
+
+#### Scenario: Nothing configured changes nothing
+
+- **WHEN** no driver is configured
+- **THEN** wordsworth starts with the in-process driver and behaves as before
+
+#### Scenario: An unknown driver refuses to start
+
+- **WHEN** the configured driver is neither the in-process nor the service one
+- **THEN** wordsworth refuses to start, names the value and does not fall back
+  to another driver
+
+#### Scenario: The service driver needs its URL and token
+
+- **WHEN** the service driver is built without a key service URL or without a
+  service token
+- **THEN** building it fails with an error that names the missing setting and
+  never contains the token
+
+#### Scenario: The service driver is not selectable while nothing uses it
+
+- **WHEN** wordsworth is started with the service driver selected and no caller
+  is wired to the interface
+- **THEN** it refuses to start and names the change that wires the driver in
+
+### Requirement: Tokens are the same only while the key vault is the same
+
+The key service and wordsworth share `Pseudonymizer` and `DurableKeyProvider`,
+so the same value SHALL give the same token through either only when the
+service holds the same keys (ids, material, scopes).
+
+#### Scenario: The same vault gives the same token
+
+- **WHEN** a value is pseudonymised in-process and, with the vault copied into
+  the service's database, through the service
+- **THEN** both tokens are equal
+
+#### Scenario: A different key gives a different token
+
+- **WHEN** one key's material in the service differs from wordsworth's
+- **THEN** the token differs
