@@ -28,9 +28,18 @@ must refuse while maintenance is on, while reads stay up (#564).
 
 ## Depends on
 
-`maintenance.py` from `key-service-cutover-maintenance` (`is_on`,
-`refuse_if_on`, `MaintenanceOn`), which will be on `main` by the time this
-builds. This change does not write that module.
+**Hard precondition:** this change builds only after
+`key-service-cutover-maintenance` (#576) has been built and merged, because
+`src/wordsworth/maintenance.py` (`is_on`, `refuse_if_on`, `MaintenanceOn`)
+comes from that change. This change does not write that module.
+
+## Amended after the first build failed
+
+The architect's findings on the failed build (#584) are folded in: the
+precondition above; the 17 no-write tests as one parametrised test over
+(method, path) with an empty body; `MaintenanceGate` and
+`declares_maintenance` in a new `read_gate_maintenance.py`, re-exported from
+`read_gate`; and a fallback split in `tasks.md` if the budget runs out again.
 
 ## Not in this change
 
