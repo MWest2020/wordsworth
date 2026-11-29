@@ -12,39 +12,49 @@ changed.
 The switch's migration (`key-service-cutover-switch`) copies key state into
 the key service and verifies the copy. Any write of that state during the
 copy makes the copy inconsistent, so wordsworth needs a mode that pauses those
-writes while reads stay up. This change builds the mechanism only. Nothing
-turns it on for a migration yet.
+writes while reads stay up. This change builds the state and the command only.
+Nothing turns it on for a migration yet, and nothing refuses a write yet.
 
 It is part of ADR-0009 migration step 2: the seam and this change
 (independent of each other), then the switch, then the drop.
 
 ## What changes
 
-- **One shared check**, `maintenance.refuse_if_on`. It is used by 17 named
-  HTTP routes and by the module and CLI writers of key state. While it is on,
-  ingest, reprocessing, dataset pseudonymisation, document and dossier
-  deletion, and role, group-mapping and grant changes through the API or the
-  console are refused, and nothing is written. Over HTTP the answer is 503
-  with `Retry-After: 60` and a detail naming maintenance, given before the
-  body is read. A command exits 75.
-- **Reads stay up**: search, the console's pages and reveal.
-- **State from the append-only trail**: the latest
-  `maintenance_entered`/`maintenance_left` event in `key_lifecycle_events`,
-  read on every check without a cache. Every replica follows without a
-  restart. Off by default. No new table.
+- **State from the append-only trail**: `maintenance.is_on(session)` reads
+  the latest `maintenance_entered`/`maintenance_left` event in
+  `key_lifecycle_events` on every call, without a cache, so every replica
+  follows without a restart. Off by default. No new table.
+- **`maintenance.switch_on` / `switch_off`**: append the event under the
+  key-lifecycle chain lock (4772), and only if the state changes. The two
+  action constants live in `maintenance.py`.
+- **`maintenance.refuse_if_on`** and `MaintenanceOn`: the shared check that
+  later changes call. Nothing calls it yet.
 - **A command**, `wordsworth-maintenance on|off|status`, documented in
   `docs/reference/cli.md`. It is a server-side script like `wordsworth-delete`,
   because `wordsworth` itself is the stdlib HTTP client with no database
   access (see `design.md`).
 
-## Build in two parts
+## Why it is smaller now
 
-The first builder run failed (215 turns, $14.88, #576) with tasks 1-3 done and
-the rest cut off. The change is therefore built in two parts: part 1 is
-§1-§3 of `tasks.md`, on branch
-`habitat/builder/key-service-cutover-maintenance-20261129-111955-27607`; part 2
-(a check of part 1, the docs and the roadmap) builds on that branch. The scope
-and the decisions below do not change.
+The first builder run (#576) did the whole mode in one build and failed at 215
+turns and $14.88, cut off by turns and budget, not by a defect. The architect
+(#576) then failed the amended change for three reasons, fixed here:
+
+1. The part-1 branch is not in the build cage, which cannot fetch. This change
+   starts from `main` and refers to no other branch.
+2. `design.md` and `tasks.md` disagreed on where the two action constants
+   live. `key_audit.py` is at 199 lines and AGENTS.md caps files at 200, so
+   they go in `maintenance.py`.
+3. Size. This change is the state and the command only.
+
+## Open questions
+
+- **The follow-on changes are not written yet.** The HTTP gate (the 17
+  routes, a gate on them, the 503 with `Retry-After: 60`, the route-inventory
+  checks) and the writers outside a route (the six module and CLI writers,
+  exit 75) were moved out of this change. They are to be proposed as their own
+  changes. Their names and their order are not decided here. Until they exist,
+  maintenance mode refuses nothing.
 
 ## Decisions (from #564, unchanged)
 
@@ -52,20 +62,19 @@ and the decisions below do not change.
 |---|---|---|
 | State "from the latest audit record" impossible (`audit_records.document_id` NOT NULL) | Derived from the key-lifecycle stream, read without a cache | design "State" |
 | An env flag cannot be switched from a script | `wordsworth-maintenance on\|off\|status` (odin: a command, state in the database) | design "The command" |
-| Paused set not enumerated; console contradiction; `/datasets/pseudonymize` | 17 routes listed by method and path; console pages stay up, the four console role writes are paused | design "What pauses" |
-| CLI writers bypass a route-only pause | The same check in the module and CLI writers (odin), plus `seal_originals` and `ingest_manifest`; `ingest_existing` is covered by the `/ingest` gate | design "Writers outside a route" |
-| Deletion not paused, so the copy must tolerate it | Deletion is paused (odin) | design "Deletion is paused" |
+| Paused set not enumerated; console contradiction; `/datasets/pseudonymize` | Decided on #564: 17 routes; built in a later change | not in this change |
+| CLI writers bypass a route-only pause | Decided on #564 (odin): the same check in the writers; built in a later change | not in this change |
+| Deletion not paused, so the copy must tolerate it | Decided on #564 (odin): deletion is paused; built in a later change | not in this change |
 
 ## Not in this change
 
-Turning maintenance on for a migration, waiting for in-flight writes to
-finish before a copy, the migration itself, and anything of the seam's
-interface. They belong to `key-service-cutover-switch` and
-`key-service-cutover-seam`.
+The HTTP gate and the writers outside a route (moved out, see "Open
+questions"), turning maintenance on for a migration, waiting for in-flight
+writes to finish before a copy, the migration itself, and anything of the
+seam's interface. The migration belongs to `key-service-cutover-switch`.
 
 ## Depends on
 
 Nothing that is not archived: `key-audit-in-postgres` (the key-lifecycle
-stream), `api-corpus-read-gate` (`read_gate`, the route inventory) and
-`ingest-requires-corpus-read` (`read_gate.GateFirst`). It does
-not depend on `key-service-cutover-seam`, and the switch depends on both.
+stream). It does not depend on `key-service-cutover-seam`, and the switch
+depends on both.
