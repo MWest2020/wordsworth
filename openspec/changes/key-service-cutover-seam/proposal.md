@@ -6,75 +6,99 @@
 #561): "the change is several builds in one and a builder would have to
 guess". This is the first of the three builds, the seam only: the interface
 both kinds of driver share, the choice of driver by configuration, the
-maintenance mode a later migration needs, and a corrected roadmap. Nothing in
-it touches the switch or the drop, and production behaviour does not change:
-the in-process drivers stay the default.
+maintenance mode a later migration needs, and the tests that prove all of
+it. Nothing in it touches the switch or the drop, and production behaviour
+does not change: the in-process drivers stay the default and no route is
+rewired to the interface yet.
 
-The plan it belongs to is in `openspec/changes/key-service-cutover/`
-(ADR-0009 migration step 2): seam, then `key-service-cutover-switch`, then
-`key-service-cutover-drop`.
+The plan it belongs to is ADR-0009 migration step 2: seam, then
+`key-service-cutover-switch`, then `key-service-cutover-drop`.
 
 ## What changes
 
-- **The seam.** One interface of operations that wordsworth asks of a key
-  authority: pseudonymise, open an original, delete a document. The in-process
-  driver implements it on `Pseudonymizer`, `DurableKeyProvider` and
-  `PostgresMappingStore`; a service driver implements it as calls to `/v1/...`.
-  The service driver exposes no operation that returns key material or
-  ciphertext. `KeyProvider` and `MappingStore` are not the shared interface.
-  Reveal is not in it.
-- **Driver selection by configuration**, the in-process driver the default; an
-  unknown value refuses to start.
-- **Contract tests** written against the interface and run against both
-  drivers; they are the proof that the later switch changes no behaviour.
-- **A pin test** that tokens stay the same only while the key vault moves
-  intact (same key ids, material, scopes).
-- **A transaction contract** on the interface: each operation is atomic on its
-  own; the in-process driver takes part in the caller's transaction, the
-  service driver commits in its own and does not roll back with the caller.
-- **A write-pause (maintenance mode)**: while on, ingest and grant/role
-  changes are refused before the body is read; search and the console stay
-  up. It is a runtime switch in shared state, not an env flag, so the switch
-  migration can turn it on from a script without restarting replicas. The
-  migration of the switch change runs inside it so the copied state is
-  consistent. Only the mechanism is here; nothing calls it for a migration yet.
-- **The parent's copies of the seam requirements are removed**
-  (`key-service-cutover/specs/key-service/spec.md:20-54`), so each requirement
-  has one source.
+- **The seam.** One interface, `KeyOperations`, with three operations that
+  wordsworth asks of a key authority: `pseudonymise(document_id, domain,
+  items)`, `open_original(document_id, object_key, purpose)` and
+  `delete_document(document_id)`. An in-process driver implements it on
+  `Pseudonymizer`, `DurableKeyProvider`, `PostgresMappingStore`,
+  `OriginalsStore` and the deletion helpers; a service driver implements it as
+  calls to the key service's `/v1` routes. The service driver exposes no
+  operation that returns key material or ciphertext. `KeyProvider` and
+  `MappingStore` are not the shared interface. Reveal and seal are not in it.
+  The exact signatures, exceptions and module names are in `design.md`.
+- **A transaction contract** on the interface: the in-process driver works in
+  the caller's session and leaves storing and linking the mapping rows to the
+  caller (`pseudonym_registry.link`), as today; the service driver commits in
+  the key service before it answers and does not roll back with the caller.
+- **Driver selection by configuration**: `WORDSWORTH_KEY_OPERATIONS`
+  (`inprocess`, the default, or `service`), plus `WORDSWORTH_KEY_SERVICE_URL`,
+  `WORDSWORTH_KEY_SERVICE_TOKEN` and `WORDSWORTH_KEY_SERVICE_TIMEOUT` for the
+  service driver. An unknown value refuses to start. `service` also refuses to
+  start while no caller is wired to the interface (all of this change), with a
+  message that names `key-service-cutover-switch`.
+- **Contract tests** run the same module against both drivers and list the
+  differences they do not compare; they are the proof that the later switch
+  changes no behaviour.
+- **A pin test** that tokens are the same only while the key vault is the same
+  (same key ids, material, scopes).
+- **A write-pause (maintenance mode)**: one shared check, used by 17 named
+  HTTP routes and by the module and CLI writers of key state. While it is on,
+  ingest, reprocessing, dataset pseudonymisation, document and dossier
+  deletion, and role, group-mapping and grant changes are refused with a
+  retryable answer that names maintenance. Nothing is written, and an upload
+  is refused before its body is read. Search, the console's pages and reveal
+  stay up. The state is derived from the latest
+  `maintenance_entered`/`maintenance_left` event in the key-lifecycle stream
+  (`key_lifecycle_events`) and read on every check, so every replica follows
+  without a restart. The command `wordsworth-maintenance on|off|status` turns
+  it on or off or reports it, and is documented in `docs/reference/cli.md`.
+  Off by default. Only the mechanism is here; nothing turns it on for a
+  migration yet.
 
-This amends the change after the architect failed it on #564 (five gaps, each
-checked against the code).
-- **The roadmap fix** in `docs/reference/roadmap.yml`: see `tasks.md`.
+## Done before this build (not tasks)
+
+- **The parent's duplicate requirements are gone.** This amend deletes every
+  spec delta of the withdrawn `key-service-cutover`: the seam requirements,
+  "After the switch of a key operation the key service alone performs it", the
+  reveal-api requirement and "Cutover is verified and reversible". It marks
+  the parent `skip_specs: true` so `openspec validate --strict` still passes,
+  which makes its proposal's claim "the spec deltas are removed" true. Each
+  requirement now has one source: the seam, the switch or the drop.
+- **The roadmap** (parts 2a to 2d and 3 done with evidence, the cutover item
+  naming the three builds) was updated by #573. This build only adds the
+  seam's outcome to the open cutover item (`tasks.md` §9).
 
 ## Not in this change
 
-The switch of any operation to the service, the migration and its
-verification, the management endpoints, the box-map change, reveal, and the
-drop of the old tables.
+The switch of any operation to the service, rewiring any existing caller
+(pipeline, reprocess, deletion, PDF routes) to the interface, sealing through
+the interface, the migration and its verification, waiting for in-flight
+writes to finish before a copy, ordering and compensation when a caller's own
+write fails after a service operation committed, the management endpoints,
+the box-map change, reveal, deploy manifests for the service token, and the
+drop of the old tables. Each belongs to `key-service-cutover-switch` or
+`key-service-cutover-drop`.
 
-## Open questions
+## Decisions settled in this amend
 
-- **Which writes the maintenance mode pauses beyond ingest and grant/role
-  changes** (document deletion in particular). Default: ingest and grant/role
-  changes only, as in the plan; a requirement is added only once decided.
-- **Where the switch lives and how a script flips it.** Decided: a runtime
-  switch in shared state. Open: the storage (the architecture says state is
-  derived from the append-only audit trail, so the latest enter/leave audit
-  record is a candidate; a small settings row is the other) and the interface
-  (a command or an admin endpoint). Default: derived from the latest audit
-  record, switched by a CLI command.
-- **The architect's remaining gaps on #564.** The decision summary cut them
-  off and the issue comment was not readable when this was amended. They are
-  not turned into requirements here. Default: whoever builds reads the full
-  comment on #564 and the findings are added to `tasks.md` before the build
-  starts.
-- **Ordering and compensation across the transaction difference**, e.g. what a
-  caller does when its own write fails after a service operation committed.
-  Default: not specified by the seam; the switch change settles it per
-  operation.
-- **Whether the key-service parts on the roadmap are deployed**, not only
-  merged and archived. Default: the roadmap says merged and archived, and
-  says "in production" only where a deploy is evidenced.
+The architect failed this change twice on #564. Every open point now has a
+decision; `design.md` gives each one with its reason. Where neither the
+architect nor odin's decisions on #564 settled a point, the choice is marked
+"chosen in this amend" in `design.md`.
+
+| Gap (architect, #564) | Decision | Where |
+|---|---|---|
+| Transaction contract undefined, who writes the buffered mappings | Factory over the caller's session; the caller keeps calling `pseudonym_registry.link`; the service driver buffers nothing | design "Transaction contract" |
+| `open_original(document_id, purpose)` not implementable | `open_original(document_id, object_key, purpose)`; wordsworth reads the sealed bytes from its object store in both drivers; purpose from a fixed list equal to the service's | design "The interface" |
+| "Same results" undefined where the drivers differ | One exception per refusal, and a written list of the differences the contract tests do not compare | design "Refusals" and "What the contract does not compare" |
+| No key-service settings or client in wordsworth | `WORDSWORTH_KEY_*` settings in a new module; a missing URL or token is refused when the service driver is built | design "Configuration" |
+| Where the tests live, which databases | New modules in `tests/`, not under `tests/keyservice/`; the two-database fixtures move up to `tests/conftest.py` | design "Tests" |
+| Maintenance state "from the latest audit record" impossible (`audit_records.document_id` NOT NULL) | Derived from the key-lifecycle stream, read without a cache | design "Maintenance: state" |
+| Maintenance as an env flag cannot be switched from a script | `wordsworth-maintenance on|off|status` (odin: a command, state in the database) | design "Maintenance: the command" |
+| Paused set not enumerated; console contradiction; `/datasets/pseudonymize` | 17 routes listed by method and path; console pages stay up, the four console role writes are paused | design "Maintenance: what pauses" |
+| CLI writers bypass a route-only pause | The same check in the module and CLI writers (odin), plus `seal_originals` and `ingest_manifest`; `ingest_existing` is covered by the `/ingest` gate | design "Maintenance: writers outside a route" |
+| Deletion not paused, so the copy must tolerate it | Deletion is paused (odin) | design "Maintenance: what pauses" |
+| §5 told the builder to read an unreadable issue comment | Removed; its findings are the rows above | this table |
 
 ## Depends on
 

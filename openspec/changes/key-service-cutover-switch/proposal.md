@@ -45,7 +45,7 @@ tables last (`key-service-cutover-drop`).
 ## Depends on
 
 `key-service-cutover-seam` (must be archived first; it holds the shared
-interface, driver selection and the token-stability pin), plus the changes
+interface, driver selection, the token-stability pin and maintenance mode), plus the changes
 already archived: `key-service-skeleton`, `-pseudonymise`, `-originals`,
 `-open-limits`, `-delete`, `-reveal`, `originals-ingest-switch`,
 `keycloak-groups-to-roles`.

@@ -12,8 +12,11 @@ meant.
 
 ## What changes
 
-Nothing. The spec deltas and the tasks are removed. The work moves to three
-changes of its own, proposed and applied one at a time, in this order:
+Nothing. The spec deltas and the tasks are removed: the last deltas
+(`specs/key-service`, `specs/reveal-api`) were deleted on 2026-11-29 in the
+amend of `key-service-cutover-seam` (#564), and `.openspec.yaml` sets
+`skip_specs: true` so the change still validates with no deltas. The work moves
+to three changes of its own, proposed and applied one at a time, in this order:
 
 1. `key-service-cutover-seam`
 2. `key-service-cutover-switch`
