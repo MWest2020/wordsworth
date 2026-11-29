@@ -40,8 +40,7 @@ comes."
 - **Which tables exactly, and drop versus revoke.** The channel says "the old
   tables"; the names and the choice between dropping and revoking are not
   decided. They are fixed in the switch change, which knows what it copied.
-- **`key-service-cutover` still carries the drop.** Its `specs/key-service`
-  delta holds the scenario "After the window nothing sensitive is left behind"
-  and its tasks section 3 holds the drop. Whether these move here when that
-  change is amended or archived is not decided; this change names its own
-  requirements differently so the two do not collide.
+- **`key-service-cutover` no longer carries the drop.** Its spec deltas,
+  including the scenario "After the window nothing sensitive is left behind",
+  were deleted on 2026-11-29 in the amend of `key-service-cutover-seam`
+  (#564). This change's own requirements are the only source for the drop.
