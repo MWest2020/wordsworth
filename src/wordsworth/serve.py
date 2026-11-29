@@ -23,6 +23,7 @@ from .config import settings
 from .db import make_engine, make_session_factory
 from .embedder import OllamaEmbedder
 from .generator import OllamaGenerator
+from .key_operations_config import check_startup
 from .opensearch_index import OpenSearchIndex
 from .structured_log import configure_logging
 
@@ -34,6 +35,10 @@ def build_app() -> FastAPI:
     configured — it needs the object store + the OpenAnonymiser driver. Without
     creds the app serves the read surface only, so importing this module never
     requires secrets."""
+    # Before anything else is built (key-service-cutover-seam): an unknown
+    # WORDSWORTH_KEY_OPERATIONS, or `service` before a caller is wired to it,
+    # must refuse to start rather than silently do nothing.
+    check_startup()
     # The pipeline's JSON lines (transitions at INFO, retries at WARNING) go to
     # stderr. Until 2026-09-26 nothing called this in production: transitions
     # were written and never printed, and retries only got out through

@@ -16,6 +16,55 @@ audit and `GET /v1/metrics`. `key-service-reveal` adds the two reveal
 routes, identity verification and the service's own grants/roles — still
 with no traffic from wordsworth; that is `key-service-cutover`.
 
+## Wordsworth's side: the `KeyOperations` seam
+
+`key-service-cutover-seam` adds the interface wordsworth asks a key
+authority through (`wordsworth.key_operations.KeyOperations`:
+`pseudonymise`, `open_original`, `delete_document`) and two drivers: the
+in-process one (today's `Pseudonymizer`/`DurableKeyProvider`/
+`OriginalsStore` stack) and the service one (calls to this service's `/v1`
+routes). No caller is wired to it yet and production behaviour is
+unchanged — this section is config for a build that does nothing yet.
+
+Four settings, read by `wordsworth.key_operations_config`:
+
+- `WORDSWORTH_KEY_OPERATIONS` — `inprocess` (also when unset) or `service`.
+- `WORDSWORTH_KEY_SERVICE_URL` — base URL of this service, e.g.
+  `http://wordsworth-keyservice:8080`. Required only for `service`.
+- `WORDSWORTH_KEY_SERVICE_TOKEN` — the bearer token whose label is in this
+  service's `KEYSERVICE_SERVICE_TOKENS`. A secret: inject via SOPS+age or
+  OpenBao, never commit it, and never log it — `key_operations_config`
+  never puts it in a message. Required only for `service`.
+- `WORDSWORTH_KEY_SERVICE_TIMEOUT` — default `30` seconds per call.
+
+**`service` refuses to start.** Until `key-service-cutover-switch` wires a
+caller to the interface, `WORDSWORTH_KEY_OPERATIONS=service` is a setting
+that would otherwise silently do nothing — so wordsworth refuses to start
+instead, naming that change. Setting it today is only useful for the
+contract tests, which build a `ServiceKeyOperations` directly rather than
+through `check_startup`.
+
+**The transaction difference.** The in-process driver works inside the
+caller's own database transaction and commits nothing itself — a caller
+that rolls back undoes a `pseudonymise` or `delete_document` too. The
+service driver commits on its own side before it answers; nothing is
+undone by a later rollback on the caller's side. No caller is wired to the
+service driver yet, so nothing can get this wrong today — but it is the
+first thing `key-service-cutover-switch` has to decide per operation.
+
+**What the contract does not compare** (the two drivers' known
+differences; see `openspec/changes/key-service-cutover-seam/design.md`
+for why): which side registers a token, `DomainConflict`/`DocumentDeleted`/
+`RateLimited` (service only), the pseudonymise batch cap (service only),
+per-call audit records (service only, one per call; the in-process driver
+writes none of its own), a wrapped key that fails to unwrap
+(`DoesNotOpen` through the service, `KeyServiceUnavailable` in-process),
+the tombstone the service keeps after `delete_document` (in-process keeps
+none), which data keys survive a deletion when another live document
+still claims one, and input validation on `pseudonymise` (the service
+rejects a `type` outside `[A-Za-z0-9_]+` or a malformed domain with 422;
+the in-process driver accepts them).
+
 ## Deploying it
 
 Same image as wordsworth, a different command (the Dockerfile is otherwise
