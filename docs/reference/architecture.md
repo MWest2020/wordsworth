@@ -131,6 +131,37 @@ object store ([ADR-0008](../explanation/adr/0008-envelope-encryption-of-original
   `read_original`'s legacy-plaintext path -- until `originals-ocr-sealed`
   seals it too.
 
+## The key-service seam
+
+ADR-0009 moves the keys, the encrypted mapping and the token registry
+behind their own process. `key-service-cutover-seam` ships the interface
+wordsworth asks of either, `wordsworth.key_operations.KeyOperations` —
+`pseudonymise(document_id, domain, items)`, `open_original(document_id,
+object_key, purpose)` and `delete_document(document_id)` — with two
+drivers: `InProcessKeyOperations` over today's `Pseudonymizer`/
+`DurableKeyProvider`/`OriginalsStore` stack, and `ServiceKeyOperations`
+over the key service's `/v1` routes. Driver selection is
+`WORDSWORTH_KEY_OPERATIONS` (`inprocess`, the default, or `service`; see
+[the key-service how-to](../how-to/key-service.md)). No caller is wired to
+the interface yet — production behaviour is unchanged until
+`key-service-cutover-switch`.
+
+**Not `KeyProvider`/`MappingStore`.** Those hand key material and
+ciphertext straight to the caller (`key.material`, `mapping.ciphertext`) —
+a service driver must never return either (ADR-0009: only reveal returns a
+clear value), so neither interface could grow a service implementation
+without a method that raises on half its surface, which is a fallback in
+disguise. `KeyOperations` is built from operations instead: what a caller
+asks a key authority to *do*, never what it *holds*.
+
+**The transaction contract differs by driver**, not by caller code: the
+in-process driver works inside the caller's own session and commits
+nothing itself (a caller's rollback undoes it); the service driver commits
+on its own side before it answers, so a caller's later rollback cannot
+undo it. `openspec/changes/key-service-cutover-seam/design.md` lists
+everything else the two drivers are known to differ on and that the
+contract tests therefore assert separately rather than compare.
+
 ## Configuration
 
 - **Secrets** via SOPS+age or OpenBao only — never hardcoded, never client-side,
