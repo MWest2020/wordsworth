@@ -362,6 +362,42 @@ with `--dry-run`); released members keep theirs.
 See [deleting documents](../how-to/deleting-documents.md) for what goes, what
 stays, and `DELETE /documents/{id}` / `DELETE /dossiers/{id}` over the API.
 
+## `wordsworth-maintenance`
+
+Turns maintenance mode on or off, or reports its state. A server-side console
+script, run where wordsworth's database is reachable, like `wordsworth-delete`
+— `wordsworth` itself is the stdlib HTTP client with no database access, so
+this is not a `wordsworth` subcommand.
+
+```bash
+wordsworth-maintenance on --actor <who>
+wordsworth-maintenance off --actor <who>
+wordsworth-maintenance status
+```
+
+**This change only records the state: nothing refuses a write yet.** The
+state is derived from the key-lifecycle audit stream (no cache, no new
+table), so every replica follows at once. `--actor` is required for `on` and
+`off` and is recorded as the event's actor; there is no further role check —
+whoever can run this already holds wordsworth's database credentials.
+
+`on` and `off` commit and exit 0 even when the state already was the one
+asked for; a repeated `on` (or `off`) then writes no second event, and the
+printed line says so with `"wrote": false`:
+
+```json
+{"maintenance": "on", "since": "2026-11-29T12:00:00+00:00", "actor": "mark", "wrote": false}
+```
+
+`status` prints the same shape without `wrote`:
+
+```json
+{"maintenance": "off", "since": null, "actor": null}
+```
+
+A usage error (for example `on` without `--actor`) exits 2 and writes
+nothing.
+
 ## `wordsworth-release-deleted-keys`
 
 Releases the `object_key` of documents deleted before
