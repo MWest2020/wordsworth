@@ -33,9 +33,9 @@ The plan it belongs to is ADR-0009 migration step 2: seam, then
 - **Driver selection by configuration**: `WORDSWORTH_KEY_OPERATIONS`
   (`inprocess`, the default, or `service`), plus `WORDSWORTH_KEY_SERVICE_URL`,
   `WORDSWORTH_KEY_SERVICE_TOKEN` and `WORDSWORTH_KEY_SERVICE_TIMEOUT` for the
-  service driver. An unknown value refuses to start. Because no route uses the
-  interface before the switch, `service` also refuses to start in this change,
-  with a message that names `key-service-cutover-switch`.
+  service driver. An unknown value refuses to start. `service` also refuses to
+  start while no caller is wired to the interface (all of this change), with a
+  message that names `key-service-cutover-switch`.
 - **Contract tests** run the same module against both drivers and list the
   differences they do not compare; they are the proof that the later switch
   changes no behaviour.
@@ -96,7 +96,7 @@ architect nor odin's decisions on #564 settled a point, the choice is marked
 | Maintenance state "from the latest audit record" impossible (`audit_records.document_id` NOT NULL) | Derived from the key-lifecycle stream, read without a cache | design "Maintenance: state" |
 | Maintenance as an env flag cannot be switched from a script | `wordsworth-maintenance on|off|status` (odin: a command, state in the database) | design "Maintenance: the command" |
 | Paused set not enumerated; console contradiction; `/datasets/pseudonymize` | 17 routes listed by method and path; console pages stay up, the four console role writes are paused | design "Maintenance: what pauses" |
-| CLI writers bypass a route-only pause | The same check in the module and CLI writers (odin) | design "Maintenance: writers outside a route" |
+| CLI writers bypass a route-only pause | The same check in the module and CLI writers (odin), plus `seal_originals` and `ingest_manifest`; `ingest_existing` is covered by the `/ingest` gate | design "Maintenance: writers outside a route" |
 | Deletion not paused, so the copy must tolerate it | Deletion is paused (odin) | design "Maintenance: what pauses" |
 | §5 told the builder to read an unreadable issue comment | Removed; its findings are the rows above | this table |
 

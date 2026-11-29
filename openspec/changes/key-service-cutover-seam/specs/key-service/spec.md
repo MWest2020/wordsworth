@@ -29,15 +29,15 @@ rollback of the caller. A caller SHALL NOT assume that an operation shares its
 transaction.
 
 The driver SHALL be chosen by configuration, with the in-process driver as
-the default. Until the switch rewires a caller to the interface, selecting the
-service driver SHALL refuse to start.
+the default. While no caller is wired to the interface, selecting the service
+driver SHALL refuse to start.
 
 #### Scenario: One contract, both drivers
 
 - **WHEN** the contract tests run against the in-process and the service
   driver with the same key vault
-- **THEN** both return the same tokens, the same plaintext, the same deletion
-  counts and the same exception for each shared refusal
+- **THEN** both return one token per item in item order, the same plaintext,
+  the same deletion counts and the same exception for each shared refusal
 
 #### Scenario: A purpose outside the list is refused before anything happens
 
@@ -75,9 +75,10 @@ service driver SHALL refuse to start.
 - **THEN** building it fails with an error that names the missing setting and
   never contains the token
 
-#### Scenario: The service driver is not selectable before the switch
+#### Scenario: The service driver is not selectable while nothing uses it
 
-- **WHEN** wordsworth is started with the service driver selected
+- **WHEN** wordsworth is started with the service driver selected and no caller
+  is wired to the interface
 - **THEN** it refuses to start and names the change that wires the driver in
 
 ### Requirement: Tokens are the same only while the key vault is the same

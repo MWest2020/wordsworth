@@ -88,30 +88,47 @@ Reveal (`decide`, `reveal`) is not in the interface. Its switch waits for #524.
 `src/wordsworth/key_operations_inprocess.py`:
 `InProcessKeyOperations(session, key_provider, originals)`, where
 `key_provider` is the `KeyProvider` that serve.py already builds in reversible
-mode and `originals` is an `OriginalsStore`.
+mode and `originals` is an `OriginalsStore` (its `.objects` and `.keys` are
+public).
 
 - `pseudonymise`: `Pseudonymizer(key_provider, PostgresMappingStore(session),
   domain=domain).pseudonym(item.type, item.value)` for each item. Any
   exception from the key provider becomes `KeyServiceUnavailable`, as the
   service maps it to 503.
-- `open_original`: check the purpose; look up `DocumentKeyRecord` by
-  `object_key`. No row, or a row whose `document_id` differs, raises
-  `UnknownObject`. Then call `originals.get_original(session, object_key)`.
-  `OriginalsKeyUnavailable` becomes `KeyServiceUnavailable`;
-  `cryptography.exceptions.InvalidTag`, `ValueError` and `SealedObjectError`
-  become `DoesNotOpen`. An object without a key row (a legacy plaintext
-  original) therefore refuses as `UnknownObject`, as the service does. No
-  caller is affected, because the existing callers keep using `read_original`
-  until the switch.
-- `delete_document`: the key part of `deletion.delete_document`, in its order
-  and with its locks (`docs/reference/lock-order.md`):
-  `deletion_keys.doomed(session, document_id, lock=True)`, delete the
-  `GrantRecord` rows scoped to the document, `deletion_mappings.remove(session,
-  document_id, counts)`, `session.flush()`, `deletion_keys.destroy(session,
-  doomed)`. It returns `DeletionResult(keys=len(doomed),
-  tokens=counts.pseudonyms, mappings=counts.mappings, grants=<rows
-  deleted>)`. It does not commit. `deletion.delete_document` itself is **not**
-  changed in this change: the switch rewires it to the interface.
+- `open_original`, in this order, the same order as the service driver plus
+  the service route (`keyservice/api_open.py`):
+  1. purpose not in `OPEN_PURPOSES`: `InvalidPurpose`;
+  2. `stored = originals.objects.get_raw(object_key)`; a missing object raises
+     `ObjectMissingError` unchanged;
+  3. look up `DocumentKeyRecord` by `object_key`; no row, or a row whose
+     `document_id` differs: `UnknownObject`;
+  4. `key = originals.keys.unwrap(session, object_key)`;
+     `OriginalsKeyUnavailable` becomes `KeyServiceUnavailable`;
+  5. `originals_envelope.open(key.material, key.key_id, object_key, stored)`;
+     `cryptography.exceptions.InvalidTag` and `ValueError` (which it raises
+     for bytes without the sealed header) become `DoesNotOpen`.
+
+  It does **not** call `OriginalsStore.get_original`, which returns unsealed
+  bytes as plaintext. The service refuses them (409), and so does this
+  driver (`DoesNotOpen`). No existing caller is affected: they keep using
+  `read_original` until the switch.
+- `delete_document`: when wordsworth has no `documents` row for the id, it
+  returns `DeletionResult(0, 0, 0, 0)` and does nothing (the service also
+  answers zeros for a document it never saw). Otherwise it does the key part
+  of `deletion.delete_document`, in its order and with its locks
+  (`docs/reference/lock-order.md`):
+  1. `_, doomed = deletion_keys.doomed(session, document_id, lock=True)`
+     (it returns `(former_key, keys)`);
+  2. delete the `GrantRecord` rows scoped to the document, counting them;
+  3. `counts = DeletionCounts()`;
+     `deletion_mappings.remove(session, document_id, counts, dry_run=False)`;
+  4. `session.flush()`; `deletion_keys.destroy(session, doomed)`;
+     `originals.keys.evict(doomed)`.
+
+  It returns `DeletionResult(keys=len(doomed), tokens=counts.pseudonyms,
+  mappings=counts.mappings, grants=<rows deleted>)` and does not commit.
+  `deletion.delete_document` itself is **not** changed in this change: the
+  switch rewires it to the interface.
 
 ## The service driver
 
@@ -122,7 +139,9 @@ passes.
 
 - `pseudonymise`: `POST /v1/pseudonymise` with `{"document_id", "domain",
   "items": [{"type", "value"}]}`. Returns `tokens`.
-- `open_original`: check the purpose, `objects.get_raw(object_key)`, then
+- `open_original`: check the purpose (`InvalidPurpose`, nothing read or
+  sent), `objects.get_raw(object_key)` (a missing object raises
+  `ObjectMissingError` unchanged, nothing sent), then
   `POST /v1/originals/{document_id}/open?object_key=…&purpose=…` with the
   sealed bytes as the body. Returns the response bytes.
 - `delete_document`: `DELETE /v1/documents/{document_id}`. Returns
@@ -207,13 +226,23 @@ on its own and do not compare them:
    `KeyServiceUnavailable` in-process, because wordsworth's `DocumentKeys`
    cannot tell that case from Transit being down.
 8. After `delete_document` the service keeps a tombstone (id and domain).
+9. A data key another live document still claims: in-process keeps it
+   (`deletion_keys.doomed` filters it out), the service destroys every key row
+   carrying the document's id.
+10. Input validation on pseudonymise: the service refuses a `type` outside
+    `[A-Za-z0-9_]+` and an empty domain or one containing `/` with 422
+    (`KeyServiceRefused(422)`); in-process accepts them.
 
-What the tests do compare: the same tokens for the same input with the same
-vault (the pin), tokens in item order, the plaintext an open returns,
-`UnknownObject` for an unknown object key and for another document's key,
+What the contract module compares: one token per item in item order, the
+same token within one driver for a repeated value, the plaintext an open
+returns, `ObjectMissingError` for an object key with nothing stored,
+`UnknownObject` for an object key with bytes stored but no key row (the test
+stores bytes there first) and for another document's key,
 `DoesNotOpen` for tampered sealed bytes, `InvalidPurpose`, and the
 `DeletionResult` for a document with one sealed original and linked tokens
-(grants: 0 on both sides).
+(grants: 0 on both sides). Equal tokens across the two drivers need the same
+vault on both sides. The pin test proves that, so the contract module does
+not repeat it.
 
 ## Configuration
 
@@ -232,40 +261,60 @@ namespace (`keyservice/config.py`). The token is a secret: SOPS+age or
 OpenBao, never in code or in a manifest (AGENTS.md). The deploy manifests that
 carry it are the switch's.
 
-- `build_factory(...)` returns a `KeyOperationsFactory` for the configured
-  driver. For `service` it raises `KeyOperationsConfigError` naming
-  `WORDSWORTH_KEY_SERVICE_URL` or `WORDSWORTH_KEY_SERVICE_TOKEN` when one is
-  missing, and never prints the token. Tests pass their own `httpx.Client`
-  instead (a `fastapi.testclient.TestClient` over the service app is one).
+- `build_factory(*, key_provider=None, originals=None, objects=None,
+  client: httpx.Client | None = None) -> KeyOperationsFactory` reads the
+  variables when it is called and returns a factory for the configured
+  driver. `inprocess` needs `key_provider` and `originals` and returns
+  `lambda session: InProcessKeyOperations(session, key_provider, originals)`.
+  `service` needs `objects`. Without `client` it builds `httpx.Client(base_url=
+  URL, headers={"Authorization": f"Bearer {TOKEN}"}, timeout=TIMEOUT)`. It
+  raises `KeyOperationsConfigError` naming `WORDSWORTH_KEY_SERVICE_URL` or
+  `WORDSWORTH_KEY_SERVICE_TOKEN` when one is missing, and never prints the
+  token. Tests pass their own `client` (a `fastapi.testclient.TestClient`
+  over the service app is an `httpx.Client`).
 - **At startup** `serve.build_app` calls `key_operations_config.check_startup()`
-  before it builds anything else. An unset value or `inprocess` passes.
-  `service` refuses to start, because in this change no route uses the
-  interface yet, and a setting that silently does nothing is a fallback in
-  disguise. The message names `key-service-cutover-switch`, which removes that
-  refusal when it rewires the callers. Any other value refuses to start and
-  names the value.
+  before it builds anything else. It raises `KeyOperationsConfigError`. An
+  unset value or `inprocess` passes. `service` refuses to start while no caller
+  is wired to the interface, which is true for this whole change, because a
+  setting that silently does nothing is a fallback in disguise. The message
+  names `key-service-cutover-switch`, which wires the callers and removes that
+  refusal. Any other value refuses to start and names the value.
 
 ## Tests
 
-- **Where.** New modules directly under `tests/`:
-  `test_key_operations_contract.py`, `test_key_operations_pin.py`,
+- **Where.** New modules directly under `tests/`, each at or under 200 lines:
+  `key_operations_fixtures.py` (the shared two-database and service-client
+  helpers), `test_key_operations_contract.py`,
+  `test_key_operations_service_refusals.py`, `test_key_operations_pin.py`,
   `test_key_operations_config.py`. Not under `tests/keyservice/`: its autouse
   `no_wordsworth_config` fixture poisons `wordsworth.config.settings`, and
   these tests drive wordsworth's side too.
 - **Two databases.** The fixtures `keyservice_database_url` and
-  `keyservice_session_factory` move, unchanged, from `tests/keyservice/conftest.py`
-  to `tests/conftest.py`. pytest still offers them to `tests/keyservice/`
-  through conftest chaining.
-- **The service in the test.** The service driver gets a
-  `TestClient(keyservice.serve.create_app(service_tokens={"tok": "wordsworth"},
-  transit_for=lambda kek: FakeTransit()), headers={"Authorization": "Bearer tok"})`,
-  as `tests/keyservice/test_api_pseudonymise.py` builds it.
+  `keyservice_session_factory` move from `tests/keyservice/conftest.py` to
+  `tests/conftest.py`. Their bodies stay the same, but they import the
+  service's helpers as `from wordsworth.keyservice import db as keyservice_db`
+  (`keyservice_db.make_engine`, `keyservice_db.init_schema`,
+  `keyservice_db.make_session_factory`): `tests/conftest.py` already imports
+  wordsworth's own `make_engine`/`init_schema`/`make_session_factory`, and
+  those names must not be shadowed. The imports the fixtures used are
+  removed from `tests/keyservice/conftest.py`. pytest still offers the
+  fixtures to `tests/keyservice/` through conftest chaining.
+- **The service in the test.** The service driver gets
+  `TestClient(keyservice.serve.create_app(keyservice_db.make_engine(keyservice_database_url),
+  service_tokens={"tok": "wordsworth"}, transit_for=lambda kek: FakeTransit()),
+  headers={"Authorization": "Bearer tok"})`. The engine is passed so the app
+  never reads `KEYSERVICE_DATABASE_URL`. The `TestClient` is used **without**
+  entering its context manager, so the lifespan's refuse-to-start checks
+  (which compare against `WORDSWORTH_DATABASE_URL`) do not run. For the
+  `RateLimited` test, `KEYSERVICE_OPEN_BURST=1` is set with `monkeypatch`
+  before the first open.
 - **Same state on both sides.** For open and delete, each side's fixture seals
   the same plaintext through its own path: in-process
   `OriginalsStore.put_original`, the service `POST /v1/originals/{id}/seal`,
   whose returned sealed bytes the fixture writes with `objects.put(object_key,
-  sealed)` on the plain `InMemoryObjectStore` (`put` stores bytes as given). The in-process fixture links its tokens with
-  `pseudonym_registry.link`, as a caller does.
+  sealed)` on the plain `InMemoryObjectStore` (`put` stores bytes as given).
+  The in-process fixture creates the wordsworth `documents` row and links its
+  tokens with `pseudonym_registry.link`, as a caller does.
 - **A skipped run proves nothing.** Both drivers need live Postgres databases.
   On a host without Docker, point `WORDSWORTH_TEST_DATABASE_URL` at one
   (AGENTS.md) and check that none of these tests skipped.
@@ -299,8 +348,8 @@ Chosen in this amend, from the two options the architect named. The state is
 the latest `maintenance_entered` or `maintenance_left` event in
 `key_lifecycle_events`, appended with `key_audit_pg.append` (its own chain
 lock, 4772). No event means off. The two action names are constants in
-`key_audit.py` next to the others. The payload is `{}` and the actor is who
-switched. No new table, no column, no migration.
+`maintenance.py` (not `key_audit.py`, which is at 199 lines). The payload is
+`{}` and the actor is who switched. No new table, no column, no migration.
 
 Why: the architecture's rule is that state is derived from the append-only
 trail (`documents.current_state` from the latest audit record), and entering
@@ -313,7 +362,9 @@ flag (per process, read at start, needs a restart, can differ per replica).
 
 **Read on every check, no cache.** `maintenance.is_on(session)` runs one query,
 `SELECT action FROM key_lifecycle_events WHERE action IN (…) ORDER BY seq DESC
-LIMIT 1` (on the indexed `action` column). So "every replica follows at once"
+LIMIT 1` (on the indexed `action` column), read with `.scalars().first()`.
+That is the shape the fake session in `tests/inventory_app.py` already answers
+(empty, so off), so the existing route tests run unchanged. So "every replica follows at once"
 holds without a staleness bound. Only paused writes pay for it. Reads do not
 check.
 
@@ -333,11 +384,19 @@ wordsworth-maintenance off --actor <who>
 wordsworth-maintenance status
 ```
 
-- `on` and `off` append the event and commit. When the state is already the
-  asked one they write nothing and say so. Both exit 0.
+- `main(argv: list[str] | None = None, *, session_factory=None) -> int`, as
+  `delete_cli.main` does. Without `session_factory` it builds one from
+  `wordsworth.db`.
+- `switch_on` and `switch_off` first take the key-lifecycle chain lock
+  (`SELECT pg_advisory_xact_lock(4772)`, as `key_audit_pg.append` does), then
+  read the state, then append only if it changes, so two concurrent `on`s
+  write one event. `on` and `off` commit and exit 0, also when the state was
+  already the asked one; they then write nothing and say so.
 - `status` prints one JSON line:
-  `{"maintenance": "on"|"off", "since": "<ts>"|null, "actor": "<who>"|null}`,
+  `{"maintenance": "on"|"off", "since": "<ISO-8601 UTC>"|null, "actor": "<who>"|null}`,
   from the latest event.
+- A usage error (for example `on` without `--actor`) is argparse's
+  `SystemExit(2)`, and nothing is written.
 - `--actor` is required for `on` and `off` and recorded as the event's actor.
   There is no further role check: the command removes nothing and refuses no
   read, and whoever can run it already holds wordsworth's database
@@ -403,57 +462,90 @@ like the API routes they mirror.
 
 - `read_gate.MaintenanceGate(session_factory)` is a `Gate` subclass named
   `maintenance`. Its call opens a short session and calls
-  `maintenance.refuse_if_on`, turning `MaintenanceOn` into the 503 above. It is
-  built once in `create_app` with the other gates.
-- Each paused route declares it **last** in `dependencies=[…]`, and is
-  registered with `route_class_override=read_gate.GateFirst`, as `/ingest`
-  already is. That makes the refusal come before FastAPI reads a form or JSON
-  body, so a refused upload is never spooled. On a route that also declares a
-  caller-right gate (`/ingest`'s `corpus-read`, `/datasets/pseudonymize`'s
-  `grant-admin`), that gate's 403 comes first. On a route whose right is
-  checked in its body (the grant, role and console role routes), the 503
+  `maintenance.refuse_if_on`, turning `MaintenanceOn` into the 503 above.
+  `read_gate.build(...)` gains a `session_factory` keyword, and `Gates` gains a
+  `maintenance: Gate | None` field. It is `None` when there is no session
+  factory; every paused route needs a database and is only mounted with one.
+- **Registration.** In FastAPI 0.139 (`uv.lock`) the decorators
+  (`app.post`, `router.post`, …) take no `route_class_override`; only
+  `add_api_route` does. So each of the 16 paused routes now registered with a
+  decorator is rewritten as one call,
+  `app.router.add_api_route(path, endpoint, methods=[…], …the same keyword
+  arguments as before…, dependencies=[…existing…, Depends(gates.maintenance)],
+  route_class_override=read_gate.GateFirst)`, as `/ingest` already is (the
+  `/ingest` registration in api.py, which only gains the dependency). The
+  console routes use `router.add_api_route` the same way. That keeps one
+  registration per route, so `count_registrations` and
+  `registration_mismatch` (`tests/route_inventory.py`) still match.
+  `console.build_router` and `console_roles.mount` gain a `maintenance`
+  parameter that passes the gate to the four console role writes.
+- **Order.** The maintenance gate is declared **last**. `GateFirst` runs the
+  declared gates in order before FastAPI reads a form or JSON body, so a
+  refused upload is never spooled. On a route that also declares a
+  caller-right gate (`/ingest` and `/reprocess`: `corpus-read`;
+  `/datasets/pseudonymize`: `grant-admin`), that gate's 403 comes first. On a
+  route whose right is checked in its body (the two DELETE routes, the grant,
+  role and group-role routes, and the four console role writes), the 503
   comes first. It tells an unauthorised caller only that writes are paused.
 - `read_gate.gate_of` skips the maintenance gate, so the existing inventory
   checks keep seeing the caller-right gate. A new
   `read_gate.declares_maintenance(route) -> bool` reports it.
-- `tests/route_rows.py`: `Row` gains `paused: bool = False`, and it is set on
-  exactly the 17 rows above. `tests/route_inventory.py` gains
-  `paused_mismatch(routes)`: rows whose `paused` differs from
-  `declares_maintenance(route)`, in either direction. `tests/test_route_inventory.py`
-  asserts it is empty.
+- `tests/route_rows.py`: `Row` gains `paused: bool = False`, set on exactly
+  the 17 rows above. A new helper `paused_mismatch(routes)` returns the rows
+  whose `paused` differs from `declares_maintenance(route)`, in either
+  direction. `tests/route_inventory.py` (207 lines) and
+  `tests/test_route_inventory.py` (201) are already over 200 lines, so the
+  helper and its tests go in a new `tests/test_route_inventory_paused.py`. It
+  asserts the mismatch is empty for the real app. Two reach tests prove the
+  check bites: a scratch app with the gate removed from one paused route, and
+  one with it added to an unpaused write, each give a non-empty mismatch (the
+  pattern of `ungated_search_app` in `tests/inventory_app.py`).
 - An app-level exception handler maps a `MaintenanceOn` raised inside a route
-  (from the module checks below) to the same 503. The `/ingest` per-file loop
-  re-raises `MaintenanceOn` instead of recording it as a per-file failure.
-- The gate code lives in `maintenance.py` and `read_gate.py`. `api.py` and
-  `console_roles.py` only gain the declarations.
+  (from the module checks below) to the same 503.
+- The gate code lives in `maintenance.py` and `read_gate.py`. `api.py`,
+  `console.py` and `console_roles.py` change only in the registrations and
+  the parameter passing.
 
 ### Writers outside a route
 
 odin decided that the same check guards the writers that do not pass a route
-gate. Chosen in this amend: `wordsworth-seal-originals` is added, because it
-writes `document_keys`, which the switch copies. The check is called at these
-points, before the first write of each unit:
+gate. Chosen in this amend, two more are guarded: `wordsworth-seal-originals`,
+because it writes `document_keys`, which the switch copies, and the
+`--manifest` path of `wordsworth-ingest` (`ingest_manifest.py`). The check is a
+helper, `maintenance.refuse_if_on_factory(session_factory)`, which opens a
+short session and calls `refuse_if_on`, because most writers hold a session
+factory, not a session. It is called at the points below, before the first
+write of each unit, and always **outside** any `try`/`except Exception` that
+would turn it into a per-item failure:
 
 | Module (entry point) | Where |
 |---|---|
-| `reprocess.py` (behind `POST /reprocess`) | start of `run`, and before each document |
-| `ingest_existing.py` (behind `POST /ingest`) | start of `deliver` |
-| `backfill_pseudonyms.py` (`wordsworth-backfill-pseudonyms`) | start of `run`, and before each document's transaction |
-| `ingest_corpus.py` (`wordsworth-ingest`) | before each document |
-| `delete_cli.py` (`wordsworth-delete`) | start of `run` and `run_dossier`, and before each document in `run` |
-| `seal_originals.py` (`wordsworth-seal-originals`) | start of `run`, and before each object |
+| `reprocess.py` (behind `POST /reprocess`) | start of `run`, and before each document, before the per-document `try` (so no `note_failure` record is written) |
+| `backfill_pseudonyms.py` (`wordsworth-backfill-pseudonyms`) | start of `run` when not a dry run, and before each document's transaction |
+| `ingest_corpus.py` (`wordsworth-ingest`) | start of `ingest_corpus`, before any backend is built, and before each document |
+| `ingest_manifest.py` (`wordsworth-ingest --manifest`) | start of `ingest_manifest_corpus`, before any backend is built, and before each entry |
+| `delete_cli.py` (`wordsworth-delete`) | start of `run` and `run_dossier` when not a dry run, and before each document in `run` |
+| `seal_originals.py` (`wordsworth-seal-originals`) | start of `run` when not a dry run, and before each object, before the per-object `try` |
+
+odin also named `ingest_existing.py`. It is not in the table: its `deliver`
+only adds a dossier membership, which the switch does not copy, and it is
+reached only through `POST /ingest`, which the route gate refuses before
+anything is read.
 
 Each CLI `main` turns `MaintenanceOn` into the stderr message and exit 75.
 Documents committed before the check stay committed; nothing after it is
-written. A `--dry-run` is not refused, because it writes nothing.
+written. A `--dry-run` is not refused, because it writes nothing. Each
+writer's test calls the function at its start-of-run check point, which
+needs no network: `ingest_corpus` and `ingest_manifest_corpus` build their
+backends after that check.
 
 Not guarded, because they write no key, mapping, registry, role,
 group-mapping or grant row: `wordsworth-release-deleted-keys` (a deleted
 document's `object_key`), `wordsworth-sealed-orphans` (objects with no key
 row), `wordsworth-dedupe`, `wordsworth-backfill-dossier`,
 `wordsworth-dossier-*`, `wordsworth-backfill-filenames`,
-`wordsworth-backfill-passages`, `wordsworth-measure-combinations` (read only),
-`wordsworth-init`.
+`wordsworth-backfill-passages`, `wordsworth-measure-combinations` and
+`wordsworth-access-preflight` (both read only), and `wordsworth-init`.
 
 ### In flight
 
