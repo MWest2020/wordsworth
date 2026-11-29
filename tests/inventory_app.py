@@ -123,6 +123,36 @@ def declared_only_ingest_app():
     return _rebuilt_ingest_app(dependencies=old.dependencies)
 
 
+def unmaintained_grants_app():
+    """`POST /grants` (a paused route) rebuilt without its maintenance gate
+    (key-service-cutover-maintenance): a reach test for `paused_mismatch`."""
+    app = full_app()
+    i, old = next((i, r) for i, r in enumerate(app.router.routes)
+                  if isinstance(r, APIRoute) and r.path == "/grants"
+                  and "POST" in r.methods)
+    app.router.routes[i] = APIRoute(old.path, old.endpoint, methods=old.methods)
+    return app
+
+
+def overmaintained_feedback_app():
+    """`POST /documents/{document_id}/feedback` (an unpaused write) rebuilt
+    with a maintenance gate added: the other reach test for
+    `paused_mismatch`."""
+    from fastapi import Depends
+
+    from wordsworth import read_gate
+
+    app = full_app()
+    i, old = next((i, r) for i, r in enumerate(app.router.routes)
+                  if isinstance(r, APIRoute)
+                  and r.path == "/documents/{document_id}/feedback")
+    app.router.routes[i] = read_gate.GateFirst(
+        old.path, old.endpoint, methods=old.methods,
+        dependencies=[*old.dependencies,
+                     Depends(read_gate.MaintenanceGate(_FakeSession))])
+    return app
+
+
 #: A declared gate runs before validation, so any well-formed id works. A
 #: body-call guard runs after it, so those rows need a valid body to be reached.
 VALID_ID = "11111111-1111-1111-1111-111111111111"

@@ -8,10 +8,11 @@ je kunt aanvinken" op een dag stilletjes verschilt van "wat het systeem kent".
 """
 from __future__ import annotations
 
-from fastapi import Form, Request
+from fastapi import Depends, Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 
 from . import group_roles as group_roles_mod
+from . import read_gate
 from . import roles as roles_mod
 from .pii_categories import known_types, legal_basis_of
 
@@ -34,7 +35,7 @@ def _types() -> list[dict]:
 
 
 def mount(router, session_factory, TEMPLATES, mag_beheren=None, caller=None,
-          audit=None) -> None:
+          audit=None, maintenance=None) -> None:
     def _page(request, fout=""):
         with session_factory() as session:
             rollen = _rows(session)
@@ -50,7 +51,6 @@ def mount(router, session_factory, TEMPLATES, mag_beheren=None, caller=None,
             mag_beheren(request)
         return _page(request, fout)
 
-    @router.post("/roles", include_in_schema=False)
     def create(request: Request, name: str = Form(...),
                types: list[str] = Form(default=[])):
         if mag_beheren is not None:
@@ -67,7 +67,14 @@ def mount(router, session_factory, TEMPLATES, mag_beheren=None, caller=None,
         # en dat is bij een autorisatie-object geen onschuldige dubbele klik.
         return RedirectResponse("/console/roles", status_code=303)
 
-    @router.post("/roles/switch", include_in_schema=False)
+    # Maintenance mode pauses the console's four role writes like their API
+    # counterparts (key-service-cutover-maintenance): declared last, and
+    # GateFirst so the refusal comes before the form body is read.
+    router.add_api_route("/roles", create, methods=["POST"],
+                         include_in_schema=False,
+                         dependencies=[Depends(maintenance)],
+                         route_class_override=read_gate.GateFirst)
+
     def switch(request: Request, name: str = Form(...), aan: str = Form(...),
                reason: str = Form("")):
         if mag_beheren is not None:
@@ -82,7 +89,11 @@ def mount(router, session_factory, TEMPLATES, mag_beheren=None, caller=None,
             session.commit()
         return RedirectResponse("/console/roles", status_code=303)
 
-    @router.post("/group-roles", include_in_schema=False)
+    router.add_api_route("/roles/switch", switch, methods=["POST"],
+                         include_in_schema=False,
+                         dependencies=[Depends(maintenance)],
+                         route_class_override=read_gate.GateFirst)
+
     def map_group_role(request: Request, group: str = Form(...),
                        role: str = Form(...)):
         if mag_beheren is not None:
@@ -98,7 +109,11 @@ def mount(router, session_factory, TEMPLATES, mag_beheren=None, caller=None,
             session.commit()
         return RedirectResponse("/console/roles", status_code=303)
 
-    @router.post("/group-roles/delete", include_in_schema=False)
+    router.add_api_route("/group-roles", map_group_role, methods=["POST"],
+                         include_in_schema=False,
+                         dependencies=[Depends(maintenance)],
+                         route_class_override=read_gate.GateFirst)
+
     def unmap_group_role(request: Request, group: str = Form(...),
                          role: str = Form(...)):
         if mag_beheren is not None:
@@ -110,3 +125,8 @@ def mount(router, session_factory, TEMPLATES, mag_beheren=None, caller=None,
                 audit=audit(session) if audit else None)
             session.commit()
         return RedirectResponse("/console/roles", status_code=303)
+
+    router.add_api_route("/group-roles/delete", unmap_group_role,
+                         methods=["POST"], include_in_schema=False,
+                         dependencies=[Depends(maintenance)],
+                         route_class_override=read_gate.GateFirst)

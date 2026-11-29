@@ -19,6 +19,16 @@ DOC = "8b4ad8ad-123b-406a-bdfa-4b30aed9199b"
 BODY = {"recipient": "r", "allowed_types": ["PERSON"], "document_id": DOC}
 
 
+class _EmptyScalars:
+    def first(self):
+        return None
+
+
+class _EmptyResult:
+    def scalars(self):
+        return _EmptyScalars()
+
+
 class _FakeSession:
     def __enter__(self):
         return self
@@ -31,6 +41,9 @@ class _FakeSession:
 
     def get(self, _model, pk):
         return object() if str(pk) == DOC else None
+
+    def execute(self, *a, **kw):
+        return _EmptyResult()
 
 
 def _client(ka, **kw):

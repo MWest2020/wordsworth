@@ -51,9 +51,33 @@ def test_document_meta_endpoint_registered_with_db():
 
 # --- provenance (ingest-records-source): rejected before any backend is touched -
 
+class _EmptyScalars:
+    def first(self):
+        return None
+
+
+class _EmptyResult:
+    def scalars(self):
+        return _EmptyScalars()
+
+
+class _FakeSession:
+    """Enough for `maintenance.is_on` (`POST /ingest` now also declares the
+    maintenance gate): every query comes back empty, so it reads off."""
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
+
+    def execute(self, *a, **kw):
+        return _EmptyResult()
+
+
 def _wired_app():
     return create_app(
-        session_factory=object(),
+        session_factory=_FakeSession,
         search_index=object(),
         embedder=object(),
         store=object(),

@@ -76,13 +76,15 @@ def test_feedback_is_refused_for_an_existing_and_an_unknown_document(world, clie
 
 
 @pytest.mark.parametrize("method,path", [
-    ("POST", "/documents/{id}/feedback"), ("PATCH", "/topics/{id}"),
-    ("POST", "/reprocess")])
+    ("POST", "/documents/{id}/feedback"), ("PATCH", "/topics/{id}")])
 def test_a_body_that_is_not_json_is_422_for_anyone_and_changes_nothing(
         world, client, method, path):
     """FastAPI parses a JSON body before it resolves dependencies (design.md):
     the 422 says nothing about the corpus, so it is the same for an existing and
-    an unknown id."""
+    an unknown id. Not `/reprocess`: key-service-cutover-maintenance wraps it in
+    `GateFirst` (it now also pauses in maintenance), which runs corpus-read
+    before the body is parsed, same as `/ingest` -- so a caller on no list gets
+    403 there now, before the malformed body is ever read."""
     real = world.doc_id if "feedback" in path else world.topic_id()
     before = world.snapshot()
     headers = {"Content-Type": "application/json", "X-API-Key": KEY_OF["derde"]}

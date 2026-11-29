@@ -65,18 +65,50 @@ def grant_admin(issuer_labels: list[str], auth_enabled: bool) -> Gate:
                lambda caller: authorize_grant_issue(caller, issuer_labels, auth_enabled))
 
 
+class MaintenanceGate(Gate):
+    """Declared last on every route that pauses in maintenance
+    (key-service-cutover-maintenance). Its call opens a short session and
+    calls ``maintenance.refuse_if_on``, which raises ``MaintenanceOn`` rather
+    than returning a verdict -- an app-level exception handler turns that
+    into the 503, the same handler that catches it when it is raised deeper
+    inside a route (a per-document check mid-``/reprocess``, for example).
+    A ``Gate`` subclass only so ``GateFirst`` picks it up unchanged; `gate_of`
+    skips it on purpose, so the inventory checks keep seeing the caller-right
+    gate a route also declares."""
+
+    def __init__(self, session_factory) -> None:
+        self.name = "maintenance"
+        self._session_factory = session_factory
+
+    def __call__(self, request: Request) -> None:
+        from .maintenance import refuse_if_on_factory
+
+        refuse_if_on_factory(self._session_factory)
+
+
 def gate_of(route) -> str | None:
-    """The name of the gate ``route`` declares via ``dependencies=[Depends(...)]``,
-    or ``None`` if it declares none. Reads ``route.dependant`` rather than
+    """The name of the caller-right gate ``route`` declares via
+    ``dependencies=[Depends(...)]``, or ``None`` if it declares none. Skips
+    ``MaintenanceGate``: a route can declare both, and the inventory asks
+    about the caller-right gate. Reads ``route.dependant`` rather than
     calling the route, so a test can require a gate without a request."""
     dependant = getattr(route, "dependant", None)
     if dependant is None:
         return None
     for dependency in dependant.dependencies:
         call = getattr(dependency, "call", None)
-        if isinstance(call, Gate):
+        if isinstance(call, Gate) and not isinstance(call, MaintenanceGate):
             return call.name
     return None
+
+
+def declares_maintenance(route) -> bool:
+    """Whether ``route`` declares the maintenance gate."""
+    dependant = getattr(route, "dependant", None)
+    if dependant is None:
+        return False
+    return any(isinstance(getattr(dependency, "call", None), MaintenanceGate)
+              for dependency in dependant.dependencies)
 
 
 class GateFirst(APIRoute):
@@ -113,11 +145,15 @@ class Gates:
     grant_read: Gate
     grant_admin: Gate
     delete: Callable[[Request, object], None]
+    #: ``None`` when there is no session factory: every paused route needs a
+    #: database and is only mounted with one, so no route is ever left
+    #: declaring a gate that does not exist.
+    maintenance: Gate | None
 
 
 def build(*, keys, identity, corpus_read_labels: list[str] | None,
           grant_issuer_labels: list[str] | None, grants_configured: bool,
-          settings) -> Gates:
+          settings, session_factory=None) -> Gates:
     """Resolve the two label lists against ``settings`` and build the gates.
 
     ``auth_enabled`` follows exactly what the auth middleware mounts on
@@ -158,4 +194,6 @@ def build(*, keys, identity, corpus_read_labels: list[str] | None,
 
     return Gates(auth_enabled=auth_enabled, corpus_read=corpus_read(readers),
                  grant_read=grant_read(readers, issuers, auth_enabled),
-                 grant_admin=grant_admin(issuers, auth_enabled), delete=delete)
+                 grant_admin=grant_admin(issuers, auth_enabled), delete=delete,
+                 maintenance=(MaintenanceGate(session_factory)
+                             if session_factory is not None else None))

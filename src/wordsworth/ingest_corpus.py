@@ -16,6 +16,7 @@ import argparse
 import sys
 from pathlib import Path
 
+from . import maintenance
 from .db import make_engine, make_session_factory
 from .document_keys import OriginalsKeyUnavailable
 from .embedder import OllamaEmbedder
@@ -40,6 +41,7 @@ def ingest_corpus(corpus_dir: Path, dossier: str) -> list[tuple[str, State | Non
     PII via the service)."""
     engine = make_engine()
     session_factory = make_session_factory(engine)
+    maintenance.refuse_if_on_factory(session_factory)
     store = originals_from_config(S3ObjectStore.from_config())
     anonymizer = OpenAnonymiserAnonymizer()
     index = OpenSearchIndex.from_config()
@@ -48,6 +50,7 @@ def ingest_corpus(corpus_dir: Path, dossier: str) -> list[tuple[str, State | Non
 
     results: list[tuple[str, State | None]] = []
     for pdf in sorted(corpus_dir.glob("*.pdf")):
+        maintenance.refuse_if_on_factory(session_factory)
         with session_factory() as session:
             try:
                 doc = ingest(session, store, pdf.read_bytes(), filename=pdf.name,
@@ -111,6 +114,9 @@ def main(argv: list[str] | None = None) -> int:
         try:
             outcomes = ingest_manifest_corpus(args.corpus_dir, args.dossier,
                                               args.manifest)
+        except maintenance.MaintenanceOn as exc:
+            print(str(exc), file=sys.stderr)
+            return 75
         except OriginalsKeyUnavailable:
             print("key service unavailable", file=sys.stderr)
             return 1
@@ -123,6 +129,9 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         results = ingest_corpus(args.corpus_dir, args.dossier)
+    except maintenance.MaintenanceOn as exc:
+        print(str(exc), file=sys.stderr)
+        return 75
     except OriginalsKeyUnavailable:
         print("key service unavailable", file=sys.stderr)
         return 1

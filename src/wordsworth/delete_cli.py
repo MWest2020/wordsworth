@@ -32,7 +32,7 @@ import json
 import sys
 from uuid import UUID
 
-from . import roles
+from . import maintenance, roles
 from .auth import authorize_delete
 from .deletion import DeletionError, delete_document
 from .dossier_deletion import DossierDeletionError, delete_dossier
@@ -41,8 +41,12 @@ from .grants import caller_holds_role
 
 def run(session_factory, store, index, document_ids: list[UUID], *,
         dry_run: bool, actor: str) -> dict:
+    if not dry_run:
+        maintenance.refuse_if_on_factory(session_factory)
     results = []
     for document_id in document_ids:
+        if not dry_run:
+            maintenance.refuse_if_on_factory(session_factory)
         with session_factory() as session:
             try:
                 counts = delete_document(session, document_id, store, index,
@@ -58,6 +62,8 @@ def run(session_factory, store, index, document_ids: list[UUID], *,
 
 def run_dossier(session_factory, store, index, dossier_id: UUID, *,
                 dry_run: bool, actor: str) -> dict:
+    if not dry_run:
+        maintenance.refuse_if_on_factory(session_factory)
     with session_factory() as session:
         try:
             report = delete_dossier(session, dossier_id, store, index,
@@ -130,12 +136,16 @@ def main(argv: list[str] | None = None, *, session_factory=None, store=None,
 
         index = OpenSearchIndex.from_config()
 
-    if dossier_id is not None:
-        report = run_dossier(session_factory, store, index, dossier_id,
-                             dry_run=args.dry_run, actor=args.actor)
-    else:
-        report = run(session_factory, store, index, document_ids,
-                    dry_run=args.dry_run, actor=args.actor)
+    try:
+        if dossier_id is not None:
+            report = run_dossier(session_factory, store, index, dossier_id,
+                                 dry_run=args.dry_run, actor=args.actor)
+        else:
+            report = run(session_factory, store, index, document_ids,
+                        dry_run=args.dry_run, actor=args.actor)
+    except maintenance.MaintenanceOn as exc:
+        print(str(exc), file=sys.stderr)
+        return 75
     print(json.dumps(report, indent=2, default=str))
     return 1 if any("error" in r for r in report["results"]) else 0
 

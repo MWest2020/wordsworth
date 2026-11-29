@@ -26,6 +26,10 @@ class Row:
     #: the ten routes that keep calling `_guard_grant_admin` from their body are
     #: not, and declaration is not meaningful for any other policy.
     declared: bool = True
+    #: Whether this route pauses in maintenance mode
+    #: (key-service-cutover-maintenance, design.md "What pauses"): it
+    #: declares `read_gate.MaintenanceGate` last. Exactly 17 rows.
+    paused: bool = False
 
 
 # --- API -------------------------------------------------------------------
@@ -48,28 +52,38 @@ _API_WRITE = [
     Row("PATCH", "/topics/{topic_id}", "corpus-read", "renames what every reader sees"),
     Row("POST", "/topics/{topic_id}/label", "corpus-read", "labels one topic"),
     Row("POST", "/dossiers/{dossier_id}/summaries", "corpus-read", "makes summaries"),
-    Row("POST", "/reprocess", "corpus-read", "problems keyed by document id"),
+    Row("POST", "/reprocess", "corpus-read", "problems keyed by document id",
+        paused=True),
     Row("POST", "/ingest", "corpus-read",
-        "writes documents and dossier memberships readers see (#526)"),
+        "writes documents and dossier memberships readers see (#526)",
+        paused=True),
 ]
 _API_OTHER = [
     Row("GET", "/roles", "grant-admin", "roles decide what a grant reveals",
         declared=False),
-    Row("POST", "/roles", "grant-admin", "same", declared=False),
-    Row("PUT", "/roles/{name}/types", "grant-admin", "same", declared=False),
-    Row("POST", "/roles/{name}/deactivate", "grant-admin", "same", declared=False),
-    Row("POST", "/roles/{name}/activate", "grant-admin", "same", declared=False),
+    Row("POST", "/roles", "grant-admin", "same", declared=False, paused=True),
+    Row("PUT", "/roles/{name}/types", "grant-admin", "same", declared=False,
+        paused=True),
+    Row("POST", "/roles/{name}/deactivate", "grant-admin", "same",
+        declared=False, paused=True),
+    Row("POST", "/roles/{name}/activate", "grant-admin", "same",
+        declared=False, paused=True),
     Row("GET", "/group-roles", "grant-admin", "which groups hold which roles",
         declared=False),
-    Row("PUT", "/group-roles/{group}/{role}", "grant-admin", "same", declared=False),
+    Row("PUT", "/group-roles/{group}/{role}", "grant-admin", "same",
+        declared=False, paused=True),
     Row("DELETE", "/group-roles/{group}/{role}", "grant-admin", "same",
-        declared=False),
-    Row("POST", "/grants", "grant-admin", "mints a grant", declared=False),
+        declared=False, paused=True),
+    Row("POST", "/grants", "grant-admin", "mints a grant", declared=False,
+        paused=True),
     Row("POST", "/grants/{grant_id}/revoke", "grant-admin", "revokes a grant",
-        declared=False),
-    Row("POST", "/datasets/pseudonymize", "grant-admin", "a token lookup"),
-    Row("DELETE", "/documents/{document_id}", "delete", "irreversible"),
-    Row("DELETE", "/dossiers/{dossier_id}", "delete", "irreversible"),
+        declared=False, paused=True),
+    Row("POST", "/datasets/pseudonymize", "grant-admin", "a token lookup",
+        paused=True),
+    Row("DELETE", "/documents/{document_id}", "delete", "irreversible",
+        paused=True),
+    Row("DELETE", "/dossiers/{dossier_id}", "delete", "irreversible",
+        paused=True),
     Row("POST", "/documents/{document_id}/reveal", "grant", "decided by the grant"),
     Row("POST", "/documents/{document_id}/reveal.pdf", "grant", "decided by the grant"),
 ]
@@ -103,12 +117,14 @@ _CONSOLE_READ = [
 ]
 _CONSOLE_OTHER = [
     Row("GET", "/console/roles", "grant-admin", "beheren", declared=False),
-    Row("POST", "/console/roles", "grant-admin", "same", declared=False),
-    Row("POST", "/console/roles/switch", "grant-admin", "same", declared=False),
+    Row("POST", "/console/roles", "grant-admin", "same", declared=False,
+        paused=True),
+    Row("POST", "/console/roles/switch", "grant-admin", "same", declared=False,
+        paused=True),
     Row("POST", "/console/group-roles", "grant-admin", "koppel groep aan rol",
-        declared=False),
+        declared=False, paused=True),
     Row("POST", "/console/group-roles/delete", "grant-admin", "ontkoppel",
-        declared=False),
+        declared=False, paused=True),
 ]
 _CONSOLE_OPEN = [
     Row("GET", "/console/login", "open", "nobody can bring a key here"),

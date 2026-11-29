@@ -19,7 +19,7 @@ from uuid import UUID
 
 from sqlalchemy import select
 
-from . import audit, reprocess_counts
+from . import audit, maintenance, reprocess_counts
 from .models import Document
 from .pdf_text import TEXT_SOURCE
 from .pipeline import (current_state, document_domain, lists_hash_of,
@@ -172,9 +172,11 @@ def run(session_factory, ids, *, make_anonymizer, store, search_index=None,
     `on_progress(n, totaal)` wordt na elk document aangeroepen, zodat een Job
     voortgang kan tonen zonder dat deze lus iets van printen hoeft te weten.
     """
+    maintenance.refuse_if_on_factory(session_factory)
     counts = {"reanonymized": 0, "skipped": 0, "retryable": 0, "failed": 0}
     problems: dict[str, str] = {}
     for n, document_id in enumerate(ids, 1):
+        maintenance.refuse_if_on_factory(session_factory)
         try:
             outcome, detail, per_type = one(session_factory, document_id,
                        make_anonymizer=make_anonymizer, store=store,

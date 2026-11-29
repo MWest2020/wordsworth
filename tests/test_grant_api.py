@@ -16,10 +16,21 @@ from wordsworth.key_audit import JsonlKeyLifecycleAudit
 DOC = "8b4ad8ad-123b-406a-bdfa-4b30aed9199b"
 
 
+class _EmptyScalars:
+    def first(self):
+        return None
+
+
+class _EmptyResult:
+    def scalars(self):
+        return _EmptyScalars()
+
+
 class _FakeSession:
     """Stand-in session: the in-memory grant store ignores it, and `get` only
     has to answer the existence check that `POST /grants` does on the document
-    it is scoped to."""
+    it is scoped to. `execute` always answers empty, so `maintenance.is_on`
+    (`POST /grants` now declares the maintenance gate) reads off."""
 
     def __enter__(self):
         return self
@@ -32,6 +43,9 @@ class _FakeSession:
 
     def get(self, _model, pk):
         return object() if str(pk) == DOC else None
+
+    def execute(self, *a, **kw):
+        return _EmptyResult()
 
 
 def _app(gs, tmp_path, allow_global_grants=False):
