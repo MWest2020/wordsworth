@@ -37,6 +37,15 @@ It is part of ADR-0009 migration step 2: the seam and this change
   because `wordsworth` itself is the stdlib HTTP client with no database
   access (see `design.md`).
 
+## Build in two parts
+
+The first builder run failed (215 turns, $14.88, #576) with tasks 1-3 done and
+the rest cut off. The change is therefore built in two parts: part 1 is
+§1-§3 of `tasks.md`, on branch
+`habitat/builder/key-service-cutover-maintenance-20261129-111955-27607`; part 2
+(a check of part 1, the docs and the roadmap) builds on that branch. The scope
+and the decisions below do not change.
+
 ## Decisions (from #564, unchanged)
 
 | Gap (architect, #564) | Decision | Where |

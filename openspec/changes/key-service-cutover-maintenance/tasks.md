@@ -1,5 +1,31 @@
 # Tasks
 
+## Build in two parts
+
+The first builder run failed at 215 turns and $14.88 (#576): tasks 1-3 were
+done and the rest was cut off, so the change is too big for one build. It is
+now two builds, in this order:
+
+- **Part 1: §1-§3** (state and command, the HTTP gate, writers outside a
+  route). Built on branch
+  `habitat/builder/key-service-cutover-maintenance-20261129-111955-27607`.
+- **Part 2: §0 and §4-§5** (check of part 1, docs, roadmap). It **builds on
+  that branch**, not on `main`: start from it and add to it. Do not redo §1-§3.
+
+A part-2 builder does not tick a §1-§3 box on the word of the failed run. §0
+proves each by running its named test.
+
+## 0. Part 2 starts here: check part 1 on the branch
+
+- [ ] Check out the part-1 branch and run every test named in §1-§3
+      (`tests/test_maintenance_mode.py`, `tests/test_maintenance_routes.py`,
+      `tests/test_route_inventory_paused.py`, `tests/test_route_inventory.py`,
+      `tests/test_maintenance_writers.py`, the `/ingest` body-unread test next
+      to `tests/test_ingest_gate.py`, the two-replica test and the reads-stay-up
+      tests). Proved by: the pytest output shows each of them passed and none
+      skipped. A named test that is missing or fails is written or fixed
+      first, within §1-§3 as written, and is then ticked there with its proof.
+
 Nothing here touches the seam's interface, the switch or the drop, and
 nothing turns maintenance on for a migration. Every name, signature, status and path below is
 decided in `design.md`. Every new module stays at or under 200 lines
@@ -69,7 +95,7 @@ check that none of the tests named here skipped.
       `seal_originals`, so is the object store; and a `--dry-run` of
       `wordsworth-delete` still reports.
 
-## 4. Docs (code without docs fails CI)
+## 4. Docs (code without docs fails CI) — part 2
 
 - [ ] `docs/reference/architecture.md`: maintenance mode (state from the
       key-lifecycle stream, the 17 routes, the writers outside a route).
@@ -83,7 +109,7 @@ check that none of the tests named here skipped.
       `docs/how-to/deleting-documents.md`: the 503 in maintenance, before the
       body is read.
 
-## 5. Roadmap
+## 5. Roadmap — part 2
 
 - [ ] In `docs/reference/roadmap.yml`, the open item "wordsworth cut over to
       the key service, verified" says maintenance mode is built, with the
