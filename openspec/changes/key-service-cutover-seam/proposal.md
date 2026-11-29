@@ -4,15 +4,21 @@
 
 `key-service-cutover` was split after the architect failed it twice (#559,
 #561): "the change is several builds in one and a builder would have to
-guess". This is the first of the three builds, the seam only: the interface
-both kinds of driver share, the choice of driver by configuration, the
-maintenance mode a later migration needs, and the tests that prove all of
-it. Nothing in it touches the switch or the drop, and production behaviour
+guess". This is the first build, the seam only: the interface both kinds of
+driver share, the choice of driver by configuration, and the tests that prove
+both. Nothing in it touches the switch or the drop, and production behaviour
 does not change: the in-process drivers stay the default and no route is
 rewired to the interface yet.
 
-The plan it belongs to is ADR-0009 migration step 2: seam, then
+The plan it belongs to is ADR-0009 migration step 2: the seam and
+`key-service-cutover-maintenance` (independent of each other), then
 `key-service-cutover-switch`, then `key-service-cutover-drop`.
+
+Maintenance mode was part of this change until 29 Nov. The architect passed
+the amended change, then the builder ran out of budget (#564) with the seam
+done and tested and maintenance mode half done. The two share no code, so
+maintenance mode moved, with its decisions unchanged, to
+`key-service-cutover-maintenance`.
 
 ## What changes
 
@@ -41,19 +47,6 @@ The plan it belongs to is ADR-0009 migration step 2: seam, then
   changes no behaviour.
 - **A pin test** that tokens are the same only while the key vault is the same
   (same key ids, material, scopes).
-- **A write-pause (maintenance mode)**: one shared check, used by 17 named
-  HTTP routes and by the module and CLI writers of key state. While it is on,
-  ingest, reprocessing, dataset pseudonymisation, document and dossier
-  deletion, and role, group-mapping and grant changes are refused with a
-  retryable answer that names maintenance. Nothing is written, and an upload
-  is refused before its body is read. Search, the console's pages and reveal
-  stay up. The state is derived from the latest
-  `maintenance_entered`/`maintenance_left` event in the key-lifecycle stream
-  (`key_lifecycle_events`) and read on every check, so every replica follows
-  without a restart. The command `wordsworth-maintenance on|off|status` turns
-  it on or off or reports it, and is documented in `docs/reference/cli.md`.
-  Off by default. Only the mechanism is here; nothing turns it on for a
-  migration yet.
 
 ## Done before this build (not tasks)
 
@@ -66,7 +59,7 @@ The plan it belongs to is ADR-0009 migration step 2: seam, then
   requirement now has one source: the seam, the switch or the drop.
 - **The roadmap** (parts 2a to 2d and 3 done with evidence, the cutover item
   naming the three builds) was updated by #573. This build only adds the
-  seam's outcome to the open cutover item (`tasks.md` §9).
+  seam's outcome to the open cutover item (`tasks.md` §6).
 
 ## Not in this change
 
@@ -75,9 +68,10 @@ The switch of any operation to the service, rewiring any existing caller
 the interface, the migration and its verification, waiting for in-flight
 writes to finish before a copy, ordering and compensation when a caller's own
 write fails after a service operation committed, the management endpoints,
-the box-map change, reveal, deploy manifests for the service token, and the
-drop of the old tables. Each belongs to `key-service-cutover-switch` or
-`key-service-cutover-drop`.
+the box-map change, reveal, deploy manifests for the service token, the
+drop of the old tables, and maintenance mode. Each belongs to
+`key-service-cutover-switch`, `key-service-cutover-drop` or
+`key-service-cutover-maintenance`.
 
 ## Decisions settled in this amend
 
@@ -93,12 +87,8 @@ architect nor odin's decisions on #564 settled a point, the choice is marked
 | "Same results" undefined where the drivers differ | One exception per refusal, and a written list of the differences the contract tests do not compare | design "Refusals" and "What the contract does not compare" |
 | No key-service settings or client in wordsworth | `WORDSWORTH_KEY_*` settings in a new module; a missing URL or token is refused when the service driver is built | design "Configuration" |
 | Where the tests live, which databases | New modules in `tests/`, not under `tests/keyservice/`; the two-database fixtures move up to `tests/conftest.py` | design "Tests" |
-| Maintenance state "from the latest audit record" impossible (`audit_records.document_id` NOT NULL) | Derived from the key-lifecycle stream, read without a cache | design "Maintenance: state" |
-| Maintenance as an env flag cannot be switched from a script | `wordsworth-maintenance on|off|status` (odin: a command, state in the database) | design "Maintenance: the command" |
-| Paused set not enumerated; console contradiction; `/datasets/pseudonymize` | 17 routes listed by method and path; console pages stay up, the four console role writes are paused | design "Maintenance: what pauses" |
-| CLI writers bypass a route-only pause | The same check in the module and CLI writers (odin), plus `seal_originals` and `ingest_manifest`; `ingest_existing` is covered by the `/ingest` gate | design "Maintenance: writers outside a route" |
-| Deletion not paused, so the copy must tolerate it | Deletion is paused (odin) | design "Maintenance: what pauses" |
 | §5 told the builder to read an unreadable issue comment | Removed; its findings are the rows above | this table |
+| Maintenance mode (storage, command, paused set, CLI writers, deletion) | Decided, then moved with the decisions to `key-service-cutover-maintenance` | that change's `design.md` |
 
 ## Depends on
 
