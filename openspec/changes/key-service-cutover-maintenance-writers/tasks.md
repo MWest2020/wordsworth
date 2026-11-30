@@ -1,14 +1,16 @@
 # Tasks
 
 **Order, hard.** Builds only after `key-service-cutover-maintenance` (merged,
-PR #590) **and** `key-service-cutover-maintenance-gate` are merged. Check
-first: `grep -n "MaintenanceGate" src/wordsworth/read_gate.py` and
-`grep -n "exception_handler(maintenance.MaintenanceOn" src/wordsworth/api.py`
-both find a line. If either finds nothing, stop and report blocked; do not
-build the gate here.
+PR #590), `key-service-cutover-maintenance-gate` and
+`key-service-cutover-maintenance-gate-routes` are merged. Check first:
+`grep -n "MaintenanceOn" src/wordsworth/api.py` finds an
+`exception_handler(...MaintenanceOn)` line, and
+`grep -n "maintenance" src/wordsworth/console_roles.py` finds the console
+gate. If either finds nothing, stop and report blocked; do not build the gate
+here.
 
 Every name, check point and doc edit is in `design.md`. Every module stays at
-or under 200 lines (AGENTS.md); `reprocess.py` gets exactly three lines
+or under 200 lines (AGENTS.md); `reprocess.py` gets at most three lines
 (`design.md` "Line budget"). Database tests need a live Postgres: point
 `WORDSWORTH_TEST_DATABASE_URL` at a private one (`postgresql+psycopg://`
 scheme, see AGENTS.md) when Docker cannot run containers, and check that none
@@ -40,15 +42,18 @@ of the tests named here skipped.
       `tests/test_maintenance_writers_units.py`, a test for `reprocess.run` and
       one for `seal_originals.run` that switch maintenance on after the first
       unit (`design.md` "Testing without a network"): the first unit is
-      committed, the run raises `MaintenanceOn` before the second, and no
-      `note_failure` audit record (reprocess) or `failed` result
-      (seal_originals) is written.
+      committed, the run raises `MaintenanceOn` before the second, and: for
+      reprocess, no `note_failure` audit record exists; for seal_originals,
+      the first object is sealed (its key row has `sealed_at` set) and the
+      second is not.
 - [ ] A `--dry-run` still reports. Proved by: in
       `tests/test_maintenance_writers_units.py`, a test that
       `delete_cli.main([..., "--dry-run"])` with maintenance on exits 0 and
-      prints its JSON report.
+      prints its JSON report. The document must exist (an unknown id puts an
+      `error` in the report, which exits 1): create one with `pipeline.ingest`
+      as `tests/test_delete_cli.py` does.
 - [ ] Size. Proved by: `wc -l` of every touched module at or under 200
-      (`reprocess.py` at 198), and `uv run ruff check src/ tests/` clean.
+      (`reprocess.py` at most 198), and `uv run ruff check src/ tests/` clean.
 
 ## 2. Docs (code without docs fails CI)
 
@@ -75,7 +80,8 @@ PR.
 - [ ] In `docs/reference/roadmap.yml`, the open item "wordsworth cut over to
       the key service, verified": move "the HTTP gate
       (key-service-cutover-maintenance-gate) and the writers' pause (-writers)"
-      from "Still open" to "Built", with the gate's build PR and this build's
-      PR named; the evidence URL becomes this build's PR. The item stays
+      from "Still open" to "Built" (the gate built in two changes,
+      `-gate` and `-gate-routes`), with their build PRs and this build's PR
+      named; the evidence URL becomes this build's PR. The item stays
       `open` (the switch and the drop remain). Proved by: the file parses as
       YAML and the item's status is still `open`.

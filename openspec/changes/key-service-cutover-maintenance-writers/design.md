@@ -12,8 +12,12 @@ not point elsewhere for it.
   `maintenance: writes are paused, retry later`).
 - `key-service-cutover-maintenance-gate`: `read_gate.MaintenanceGate` and,
   in `api.create_app`, an `@app.exception_handler(maintenance.MaintenanceOn)`
-  that answers 503 with `Retry-After: 60`. This change builds only after that
-  change is merged. If either is missing, stop and report blocked.
+  that answers 503 with `Retry-After: 60`.
+- `key-service-cutover-maintenance-gate-routes`: the gate on the other 14
+  routes; the architecture section lists all 17.
+
+This change builds only after all three are merged. If one is missing, stop
+and report blocked.
 
 ## The helper
 
@@ -65,10 +69,12 @@ written. A `--dry-run` is not refused, because it writes nothing.
 
 ## Line budget
 
-AGENTS.md caps a module at 200 lines. `reprocess.py` is at 195: add exactly
-three lines there (one import, the two calls) and no comment lines, which
-brings it to 198. The reason for the placement lives in this design and in
-the docs, not in a comment. Splitting `reprocess.py` is not in this change.
+AGENTS.md caps a module at 200 lines. `reprocess.py` is at 195: add at most
+three lines there (the import, e.g. `maintenance` added to the existing
+`from . import audit, reprocess_counts` line, and the two calls) and no
+comment lines, which keeps it at or under 198. The reason for the placement
+lives in this design and in the docs, not in a comment. Splitting
+`reprocess.py` is not in this change.
 The other five modules have room (`backfill_pseudonyms.py` 83,
 `ingest_corpus.py` 135, `ingest_manifest.py` 169, `delete_cli.py` 144,
 `seal_originals.py` 126, `maintenance.py` 79). Test modules stay under 200
@@ -82,7 +88,12 @@ too: split the tests over `tests/test_maintenance_writers.py` and
   `tests/test_ingest_corpus.py` (`_wire_fake_backends`) does; the check
   comes before any backend is built, so no backend stand-in is needed for the
   refusal.
-- `ingest_manifest_corpus` takes `session_factory=`. It calls
+- `ingest_corpus.main([..., "--manifest", ...])` calls
+  `ingest_manifest_corpus` without `session_factory=`, so for the exit-75
+  test monkeypatch `wordsworth.ingest_manifest.make_engine` and
+  `wordsworth.ingest_manifest.make_session_factory` (the names that module
+  imports), as for `ingest_corpus`.
+- `ingest_manifest_corpus` itself takes `session_factory=`. It calls
   `require_homelab_backend()` first, then `load_check` (a `check.json` next
   to the manifest) and the sha256 comparison: set
   `WORDSWORTH_BACKEND_ENV=homelab` with `monkeypatch.setenv`, and build the
@@ -92,7 +103,14 @@ too: split the tests over `tests/test_maintenance_writers.py` and
 - `backfill_pseudonyms.main()` takes no argv: monkeypatch `sys.argv` and the
   module's `make_engine`/`make_session_factory`.
 - `delete_cli.main` and `seal_originals.main` take `session_factory=`,
-  `store=` (and `index=` / `keys=`) directly.
+  `store=` (and `index=` / `keys=`) directly. `delete_cli.main` checks the
+  actor's right **before** `run`, so a test must pass an authorised actor
+  (`issuer_labels=[actor]`, as `tests/test_delete_cli.py` does) or it exits 1
+  instead of 75. Its documents are made as in `tests/test_delete_cli.py`.
+- For `seal_originals`, use the `keys` fixture pattern and the document set-up
+  of `tests/test_seal_originals.py`; for `reprocess`, the helpers of
+  `tests/reanon_helpers.py` (`anonymised_before_the_rule`, `with_the_rule`,
+  `new_key_provider`), as the existing `tests/test_reprocess_*.py` use them.
 - The per-unit tests (reprocess, seal_originals) switch maintenance on
   between two units by monkeypatching the per-unit worker
   (`reprocess.one`, `seal_originals.seal_one`) with a wrapper that calls the
@@ -129,16 +147,16 @@ starts a new unit after `on`; how long the migration waits is the switch's.
 ## Docs
 
 Code without docs fails CI. Every edit is **additive** to what is on `main`
-after the gate change; do not rewrite what the earlier changes wrote.
+after the two gate changes; do not rewrite what the earlier changes wrote.
 
 - `docs/reference/architecture.md`: extend the existing `## Maintenance mode`
-  section (written by the gate change) with a paragraph on the writers
+  section (written by the two gate changes) with a paragraph on the writers
   outside a route: the six writers, the two check points, exit 75 for the
   commands and 503 for reprocessing, the exclusions. Replace the gate's
   one-line pointer to this change with that paragraph.
 - `docs/reference/cli.md`:
   - In the existing `## wordsworth-maintenance` section, the gate change
-    wrote: "**In maintenance the 17 HTTP write routes answer 503 with
+    wrote: "**In maintenance the paused HTTP write routes answer 503 with
     `Retry-After: 60` (see [maintenance mode](architecture.md#maintenance-mode));
     the command-line writers do not refuse yet.**" Keep its first half and
     replace "the command-line writers do not refuse yet" with: in maintenance

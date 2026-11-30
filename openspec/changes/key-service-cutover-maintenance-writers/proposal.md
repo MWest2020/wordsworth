@@ -33,7 +33,7 @@ So the same check that guards the routes has to guard them.
   `main`; it runs only inside `POST /reprocess`. It raises `MaintenanceOn`,
   and the app-level handler of `key-service-cutover-maintenance-gate` answers
   503 with `Retry-After: 60`.
-- **Docs**, as additive edits to what the two earlier changes wrote (see
+- **Docs**, as additive edits to what the earlier changes wrote (see
   `design.md` "Docs"): `docs/reference/architecture.md`,
   `docs/how-to/key-service.md`, `docs/reference/cli.md`,
   `docs/reference/ingest.md`, `docs/how-to/grants.md`,
@@ -52,16 +52,18 @@ needs.
 1. `key-service-cutover-maintenance` (#576): **merged** (PR #590). It gives
    `maintenance.refuse_if_on`, `MaintenanceOn`, `switch_on`/`switch_off` and
    the `wordsworth-maintenance` section of `docs/reference/cli.md`.
-2. `key-service-cutover-maintenance-gate` (#584): **must be merged before this
-   change builds.** It gives the app-level `MaintenanceOn` -> 503 handler that
-   reprocessing relies on (without it a refusal inside `POST /reprocess`
-   would be a 500), the `## Maintenance mode` section of
-   `docs/reference/architecture.md` that this change extends, and the
-   corrected sentence in the `wordsworth-maintenance` section of `cli.md`.
+2. `key-service-cutover-maintenance-gate` (#584): the gate on the three upload
+   routes, the app-level `MaintenanceOn` -> 503 handler that reprocessing
+   relies on (without it a refusal inside `POST /reprocess` would be a 500),
+   the `## Maintenance mode` section of `docs/reference/architecture.md` and
+   the corrected sentence in the `wordsworth-maintenance` section of `cli.md`.
+3. `key-service-cutover-maintenance-gate-routes`: the gate on the other 14
+   routes; the architecture section then lists all 17.
 
-If `read_gate.MaintenanceGate` or the `MaintenanceOn` exception handler in
-`api.py` is not on `main`, stop and report blocked; do not build the gate
-here.
+**This change builds only after all three are merged.** If
+`src/wordsworth/read_gate_maintenance.py`, the `MaintenanceOn` exception
+handler in `api.py`, or the console role writes' gate is not on `main`, stop
+and report blocked; do not build the gate here.
 
 ## Amended after the architect failed it
 
@@ -69,8 +71,8 @@ The architect (#585, 29 Nov) found the change in scope but not buildable
 then, for one blocker and three contradictions, all settled here:
 
 - **Blocker:** the prerequisites were proposals, not code. The state and
-  command are now on `main` (#590); the gate is the one remaining
-  prerequisite, named above with the order.
+  command are now on `main` (#590); the gate (now split in two changes) is
+  the remaining prerequisite, named above with the order.
 - **Exit 75 and reprocessing:** the spec put reprocessing under "exit 75",
   but it has no `main`. The requirement now gives exit 75 to the four
   commands (five writer modules) only, and the 503 to reprocessing.
@@ -78,7 +80,7 @@ then, for one blocker and three contradictions, all settled here:
   edits to the sections the earlier changes write, and name the sentence to
   replace.
 - **`reprocess.py` at 195 lines:** the change now fixes the line budget
-  (exactly three lines added, no split).
+  (at most three lines added, no split).
 
 ## Not in this change
 

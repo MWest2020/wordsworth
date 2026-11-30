@@ -3,11 +3,11 @@
 ## Why
 
 The HTTP gate, split out of `key-service-cutover-maintenance` (#576). That
-change failed its build on size (215 turns, $14.88): it was too big for one
-run. It was already amended once (PR #583) to leave the writers outside a
-route to a follow-on. This change takes the HTTP gate out as a build of its
-own. Its `design.md` is self-contained: the parent's design no longer holds
-the gate sections, so a builder reads only this change.
+change failed its build on size (215 turns, $14.88). This change builds the
+gate itself and puts it on the three upload routes. The other 14 paused
+routes follow in `key-service-cutover-maintenance-gate-routes`. Its
+`design.md` is self-contained: the parent's design no longer holds the gate
+sections, so a builder reads only this change.
 
 The switch's migration copies key state and verifies the copy. A write of
 that state during the copy makes it inconsistent, so the routes that write it
@@ -15,74 +15,67 @@ must refuse while maintenance is on, while reads stay up (#564).
 
 ## What changes
 
-- `read_gate.MaintenanceGate` and `read_gate.declares_maintenance`: the gate
-  that refuses a paused write with 503 and `Retry-After: 60`.
-- **17 paused routes** refuse in maintenance, **before the request body is
-  read**. Reads stay up.
-- **Replicas follow without a restart**: the state is read on every check from
-  the key-lifecycle stream, no cache.
-- **The inventory-test plumbing and its tests**: `Row.paused`,
-  `paused_mismatch`, `tests/test_route_inventory_paused.py`, and the other
-  tests named in `tasks.md`.
-- **The docs**: the maintenance section of `docs/reference/architecture.md`,
-  and the statements this change makes false: one sentence in
-  `docs/reference/cli.md` and two docstrings in `src/wordsworth/maintenance.py`
-  (see `design.md` "Docs and stale statements").
+- `read_gate.MaintenanceGate` and `read_gate.declares_maintenance` (in a new
+  `read_gate_maintenance.py`): the gate that refuses a paused write with 503
+  and `Retry-After: 60`, and an app-level handler that maps a `MaintenanceOn`
+  raised inside a route to the same 503.
+- **The three upload routes** `POST /ingest`, `POST /reprocess` and
+  `POST /datasets/pseudonymize` refuse in maintenance, **before the request
+  body is read**, after their caller-right gate.
+- **The inventory plumbing**: `Row.paused`, `paused_mismatch`,
+  `tests/test_route_inventory_paused.py`, so the set of paused routes is
+  declared and checked in both directions.
+- **Existing tests the gate changes**: `tests/test_ingest_endpoint.py` (a
+  stand-in session that cannot answer the gate's query) and one case in
+  `tests/test_read_gate_writes.py` (`POST /reprocess` now answers its
+  corpus-read 403 before parsing a malformed body).
+- **The docs**: a `## Maintenance mode` section in
+  `docs/reference/architecture.md`, and the statements this change makes
+  false: one sentence in `docs/reference/cli.md` and the docstrings in
+  `src/wordsworth/maintenance.py` and `src/wordsworth/maintenance_cli.py`.
 
 ## Depends on, and what depends on it
 
 **Precondition, met:** `key-service-cutover-maintenance` (#576) is built and
 merged (PR #590, commit ae998d7), so `src/wordsworth/maintenance.py` (`is_on`,
 `switch_on`, `switch_off`, `refuse_if_on`, `MaintenanceOn`) is on `main`. This
-change does not write that module; it only edits two of its docstrings.
+change does not write that module; it only edits its docstrings.
 
-**Order:** `key-service-cutover-maintenance-writers` builds only after this
-change is merged. It relies on the app-level `MaintenanceOn` handler built
-here (reprocessing raises `MaintenanceOn` inside `POST /reprocess`) and extends
-the docs written here.
+**Order:** this change, then `key-service-cutover-maintenance-gate-routes`
+(the other 14 routes), then `key-service-cutover-maintenance-writers`. Each
+builds only after the one before it is merged.
 
-## Amended after the first build failed
+## History
 
-The architect's findings on the failed build (#584) are folded in: the
-precondition above; the 17 no-write tests as one parametrised test over
-(method, path) with an empty body; `MaintenanceGate` and
-`declares_maintenance` in a new `read_gate_maintenance.py`, re-exported from
-`read_gate`; and a fallback split in `tasks.md` if the budget runs out again.
-
-## Amended after the second build failed
-
-The second build (#584, 29 Nov) passed the architect and then stopped in the
-builder after 58 turns and $5.38, because the account hit its weekly usage
-limit ("You've hit your weekly limit"), not on the change and not on the
-run's budget. Its partial branch
-(`habitat/builder/key-service-cutover-maintenance-gate-20261129-134729-3579`,
-code only, no tests or docs) is not reused: a new build starts from `main`.
-The architect's notes from that run are folded in: the dangling reference to
-the parent's design is gone, the two open questions are settled (below), the
-`Gate.__call__(request)` signature and the "not at `include_router` level"
-rule are written into `design.md`, and the test files are named so none passes
-200 lines.
+- First build (#584, 29 Nov): the architect failed it; its findings were
+  folded in by PR #589.
+- Second build (#584, 29 Nov): the architect passed it; the builder stopped
+  after 58 turns and $5.38 because the account hit its weekly usage limit,
+  not on the change. By then it had only written the source code for all 17
+  routes. Its partial branch
+  (`habitat/builder/key-service-cutover-maintenance-gate-20261129-134729-3579`)
+  is not reused.
+- Amended after that (PR #593): an independent review estimated the whole
+  gate at $12-18 for one run, because about 15 existing tests with stand-in
+  sessions also break, so the gate was split in two along the fallback line
+  this change already carried: the gate and the three upload routes here, the
+  other 14 routes in `key-service-cutover-maintenance-gate-routes`.
 
 ## Not in this change
 
-The state and the `wordsworth-maintenance` command (`maintenance.py`,
-`maintenance_cli.py`), the writers outside a route, turning maintenance on
-for a migration, and the migration itself. The first two belong to
-`key-service-cutover-maintenance` and its successor
-`key-service-cutover-maintenance-writers`; the rest to
-`key-service-cutover-switch`.
+The other 14 paused routes and the four console role writes
+(`key-service-cutover-maintenance-gate-routes`); the state and the command
+(`key-service-cutover-maintenance`); the writers outside a route
+(`key-service-cutover-maintenance-writers`); turning maintenance on for a
+migration and the migration itself (`key-service-cutover-switch`).
 
-## Settled (were open questions)
+## Settled
 
-- **Overlap with the parent's spec.** Settled: the parent
-  `key-service-cutover-maintenance` was reduced to the state and the command
-  (its `tasks.md` holds §1 and its cli docs, its spec delta only the state
-  requirement), so nothing builds the gate twice and the deltas do not
-  collide at archive.
-- **Other docs.** Settled: this change writes the maintenance section of
-  `docs/reference/architecture.md` and corrects the statements it makes false
-  (`design.md` "Docs and stale statements"). The 503 in
-  `docs/reference/ingest.md`, `docs/how-to/grants.md` and
-  `docs/how-to/deleting-documents.md`, and `docs/how-to/key-service.md`, go to
-  `key-service-cutover-maintenance-writers`, which also extends the
-  architecture section with the writers.
+- **Overlap with the parent's spec.** The parent was reduced to the state and
+  the command, so nothing builds the gate twice and the deltas do not collide
+  at archive.
+- **Docs.** This change writes the architecture section and corrects the
+  statements it makes false. The 503 in `docs/reference/ingest.md`,
+  `docs/how-to/grants.md`, `docs/how-to/roles.md` and
+  `docs/how-to/deleting-documents.md`, and `docs/how-to/key-service.md`, go
+  to `key-service-cutover-maintenance-writers`.
