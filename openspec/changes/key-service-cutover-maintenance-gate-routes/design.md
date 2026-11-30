@@ -47,12 +47,18 @@ console login, and the console's `GET /roles` page.
 - `console.build_router` gains a keyword `maintenance=None` and passes it to
   `console_roles.mount`, which gains the same keyword. `api.py` passes
   `maintenance=gates.maintenance` at the `build_router(...)` call (around line
-  520). In `mount`, when `maintenance` is not `None`, the four writes are
-  registered with `router.add_api_route(path, endpoint, methods=["POST"],
-  include_in_schema=False, dependencies=[Depends(maintenance)],
-  route_class_override=read_gate.GateFirst)`; when it is `None` they are
-  registered exactly as today (no dependency, no `GateFirst`, which would
-  raise without a declared gate). The `GET /roles` page stays a decorator.
+  520). In `mount`, define
+  `gated = dict(dependencies=[Depends(maintenance)],
+  route_class_override=read_gate.GateFirst) if maintenance is not None else {}`
+  once, and register each of the four writes with its own
+  `router.add_api_route(path, endpoint, methods=["POST"],
+  include_in_schema=False, **gated)` call after the function definition.
+  Four separate calls, no helper function and no second decorator branch:
+  the inventory's `count_registrations` counts call sites in the source text,
+  so a helper (1 site) or an if/else with decorators (8 sites) breaks
+  `registration_mismatch`. With `maintenance=None` the writes carry no
+  dependency and no `GateFirst` (which would raise without a declared gate).
+  The `GET /roles` page stays a decorator.
 - **Do not attach the gate at `include_router` level**:
   `tests/route_inventory.py` falls back to the router's dependencies with a
   plain `isinstance(..., read_gate.Gate)` check, so every console row would
@@ -85,6 +91,8 @@ stand-ins, not the assertions.
 `docs/reference/architecture.md`, section `## Maintenance mode`: the list of
 paused routes grows from the three upload routes to all 17, with the "not
 paused, on purpose" list above and the order for routes checked in their
-body; replace the line that the other paused routes follow in this change.
+body. The gate change ended the section with one line pointing at this
+change and at `-writers`: remove only the part about this change and keep
+the pointer to `key-service-cutover-maintenance-writers`.
 The `cli.md` sentence written by the gate change ("the paused HTTP write
 routes") needs no change.

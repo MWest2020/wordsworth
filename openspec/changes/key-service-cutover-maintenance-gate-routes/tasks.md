@@ -6,8 +6,9 @@ merged. Check first: `test -f src/wordsworth/read_gate_maintenance.py` and
 blocked; do not build the gate here.
 
 Every name and path is in `design.md`. Every module, test modules included,
-stays at or under 200 lines (AGENTS.md); `api.py` and `console.py` are
-already over and are not split here. Database tests need a live Postgres:
+stays at or under 200 lines (AGENTS.md); `api.py`, `console.py` and
+`tests/test_grant_api.py` (211 lines) are already over and are not split
+here. Database tests need a live Postgres:
 point `WORDSWORTH_TEST_DATABASE_URL` at a private one (`postgresql+psycopg://`
 scheme, see AGENTS.md) when Docker cannot run containers, and check that none
 of the tests named here skipped. Run the whole suite at the end.
@@ -54,9 +55,11 @@ uses it.
       seeded world, that with maintenance on `GET /search` (as `lezer`),
       `GET /console` and `GET /console/roles` (as `uitgever`), and
       `POST /documents/{document_id}/reveal` with JSON
-      `{"grant_id": world.grant_id}` (as `lezer`, with `world.doc_id`) answer
-      with the same status as with maintenance off, and none answers
-      503.
+      `{"grant_id": world.grant_id}` (with `world.doc_id`, as `mark`, the
+      seeded grant's recipient: build that client with
+      `world.client(api_keys={**KEYS, "kmark": "mark"})`, `KEYS` from
+      `read_gate_world`) answer with the same status as with maintenance off,
+      and none answers 503.
       Switch maintenance off again at the end of the module so the shared
       world is left as found.
 
