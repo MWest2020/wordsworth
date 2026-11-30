@@ -24,6 +24,13 @@ no list). Send `POST /ingest` and `POST /reprocess` as `klezer`, and
 `POST /datasets/pseudonymize` as `kuitgever`, so the caller-right gate passes
 and the maintenance gate decides.
 
+
+**No scratch files.** Verify with tests, not with ad-hoc scripts left in the
+tree: before finishing, `git status --porcelain` shows only the files this
+change names plus its new tests. A stray debug script (the third build of
+`key-service-cutover-maintenance-gate` committed `.scratch_gate_check.py`)
+is out of scope and fails the reviewer.
+
 ## 1. The gate
 
 - [ ] `MaintenanceGate` and `declares_maintenance` in

@@ -16,6 +16,13 @@ or under 200 lines (AGENTS.md); `reprocess.py` gets at most three lines
 scheme, see AGENTS.md) when Docker cannot run containers, and check that none
 of the tests named here skipped.
 
+
+**No scratch files.** Verify with tests, not with ad-hoc scripts left in the
+tree: before finishing, `git status --porcelain` shows only the files this
+change names plus its new tests. A stray debug script (the third build of
+`key-service-cutover-maintenance-gate` committed `.scratch_gate_check.py`)
+is out of scope and fails the reviewer.
+
 ## 1. Writers outside a route
 
 - [ ] `maintenance.refuse_if_on_factory(session_factory)` opens a short session

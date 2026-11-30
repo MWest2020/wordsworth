@@ -21,6 +21,13 @@ actor="test")` and `session.commit()`. For reads, the seeded world of
 `send(client, world, method, path, label)`), as `tests/test_read_gate_writes.py`
 uses it.
 
+
+**No scratch files.** Verify with tests, not with ad-hoc scripts left in the
+tree: before finishing, `git status --porcelain` shows only the files this
+change names plus its new tests. A stray debug script (the third build of
+`key-service-cutover-maintenance-gate` committed `.scratch_gate_check.py`)
+is out of scope and fails the reviewer.
+
 ## 1. The 14 routes
 
 - [ ] The gate declared last, with `route_class_override=GateFirst`, on the
