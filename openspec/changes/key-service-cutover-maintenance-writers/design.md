@@ -2,38 +2,101 @@
 
 Split out of `key-service-cutover-maintenance` on 29 Nov 2026 because that
 change was too big for one build (#576). The decisions are those settled on
-#564 and written in that change's `design.md`; this file keeps what a
-builder of the writers needs.
+#564; this file restates everything a builder of the writers needs and does
+not point elsewhere for it.
+
+## Prerequisites on `main`
+
+- `src/wordsworth/maintenance.py` (PR #590): `is_on`, `switch_on`,
+  `switch_off`, `refuse_if_on(session)`, `MaintenanceOn` (message
+  `maintenance: writes are paused, retry later`).
+- `key-service-cutover-maintenance-gate`: `read_gate.MaintenanceGate` and,
+  in `api.create_app`, an `@app.exception_handler(maintenance.MaintenanceOn)`
+  that answers 503 with `Retry-After: 60`. This change builds only after that
+  change is merged. If either is missing, stop and report blocked.
 
 ## The helper
 
-`maintenance.refuse_if_on_factory(session_factory)` opens a short session and
-calls `maintenance.refuse_if_on`, which raises `maintenance.MaintenanceOn`
-(message `maintenance: writes are paused, retry later`). A helper over a
-factory exists because most writers hold a session factory, not a session.
-`refuse_if_on` and the state it reads are the maintenance change's and are not
-touched here.
+`maintenance.refuse_if_on_factory(session_factory)` opens a short session
+(`with session_factory() as session:`) and calls `refuse_if_on(session)`,
+which raises `MaintenanceOn`. A helper over a factory exists because most
+writers hold a session factory, not a session. It is the only addition to
+`maintenance.py`; `refuse_if_on` and the state it reads are not touched. Add
+one line to the module docstring naming the writers as its other callers.
 
 ## Where it is called
 
 Before the first write of each unit, and always **outside** any
-`try`/`except Exception` that would turn it into a per-item failure:
+`try`/`except` that would turn it into a per-item failure. Line numbers are
+those on `main` at the time of writing; the function names are what counts.
 
-| Module (entry point) | Where |
-|---|---|
-| `reprocess.py` (behind `POST /reprocess`) | start of `run`, and before each document, before the per-document `try` (so no `note_failure` record is written) |
-| `backfill_pseudonyms.py` (`wordsworth-backfill-pseudonyms`) | start of `run` when not a dry run, and before each document's transaction |
-| `ingest_corpus.py` (`wordsworth-ingest`) | start of `ingest_corpus`, before any backend is built, and before each document |
-| `ingest_manifest.py` (`wordsworth-ingest --manifest`) | start of `ingest_manifest_corpus`, before any backend is built, and before each entry |
-| `delete_cli.py` (`wordsworth-delete`) | start of `run` and `run_dossier` when not a dry run, and before each document in `run` |
-| `seal_originals.py` (`wordsworth-seal-originals`) | start of `run` when not a dry run, and before each object, before the per-object `try` |
+| Module (entry point) | Start-of-run check | Per-unit check |
+|---|---|---|
+| `reprocess.py` (`run`, called only by `POST /reprocess`) | first statement of `run` | first statement inside the `for` loop, before the `try` (so no `note_failure` record is written) |
+| `backfill_pseudonyms.py` (`wordsworth-backfill-pseudonyms`) | start of `run` when not `dry_run` | inside the `for` loop, before `with session_factory()`, when not `dry_run` |
+| `ingest_corpus.py` (`wordsworth-ingest`) | in `ingest_corpus`, right after `session_factory = make_session_factory(engine)` and before the store, anonymizer, index and embedder are built | inside the `for pdf` loop, before `with session_factory()` |
+| `ingest_manifest.py` (`wordsworth-ingest --manifest`) | in `ingest_manifest_corpus`, right after `session_factory = session_factory or make_session_factory(make_engine())` and before the store, anonymizer, index and embedder are built | before each `_advance` call: rewrite the final list comprehension as a `for` loop that checks, then appends |
+| `delete_cli.py` (`wordsworth-delete`) | start of `run` and of `run_dossier` when not `dry_run` | inside `run`'s `for` loop, before `with session_factory()`, when not `dry_run` |
+| `seal_originals.py` (`wordsworth-seal-originals`) | right after the `if dry_run: ... return` block, before the loop | inside the `for c in work` loop, before the `try` |
 
-Each CLI `main` turns `MaintenanceOn` into the message on stderr and exit
-code 75 (`EX_TEMPFAIL`). Inside `POST /reprocess` the HTTP app-level handler
-of the maintenance change maps it to the 503. Documents committed before the
-check stay committed; nothing after it is written.
+The manifest checks that run before the session factory (`require_homelab_backend`,
+manifest load, sha256 comparison) read files only and stay where they are.
+`wordsworth-seal-originals --verify` only reads and is not refused.
 
-A `--dry-run` is not refused, because it writes nothing.
+## The refusal
+
+**Command-line writers: exit 75.** Each `main` catches `MaintenanceOn`,
+prints its message (`str(exc)`) on stderr and returns 75 (`EX_TEMPFAIL`):
+
+- `backfill_pseudonyms.main()` around its `run(...)` call.
+- `ingest_corpus.main()` around **both** branches. In the `--manifest`
+  branch the `except MaintenanceOn` clause goes **before** the existing
+  `except Exception` (which would otherwise print "manifest run refused" and
+  return 1).
+- `delete_cli.main()` around the `run_dossier(...)` / `run(...)` calls.
+- `seal_originals.main()` around its `run(...)` call.
+
+**Reprocessing: 503.** `reprocess.py` has no `main` and no exit code. Its
+`run` raises `MaintenanceOn`; inside `POST /reprocess` the gate change's
+app-level handler answers 503 with `Retry-After: 60`. No change to `api.py`.
+
+Documents committed before the check stay committed; nothing after it is
+written. A `--dry-run` is not refused, because it writes nothing.
+
+## Line budget
+
+AGENTS.md caps a module at 200 lines. `reprocess.py` is at 195: add exactly
+three lines there (one import, the two calls) and no comment lines, which
+brings it to 198. The reason for the placement lives in this design and in
+the docs, not in a comment. Splitting `reprocess.py` is not in this change.
+The other five modules have room (`backfill_pseudonyms.py` 83,
+`ingest_corpus.py` 135, `ingest_manifest.py` 169, `delete_cli.py` 144,
+`seal_originals.py` 126, `maintenance.py` 79). Test modules stay under 200
+too: split the tests over `tests/test_maintenance_writers.py` and
+`tests/test_maintenance_writers_units.py` (see `tasks.md`).
+
+## Testing without a network
+
+- `ingest_corpus` has no injectable session factory. Monkeypatch the
+  module's `make_engine` and `make_session_factory`, as
+  `tests/test_ingest_corpus.py` (`_wire_fake_backends`) does; the check
+  comes before any backend is built, so no backend stand-in is needed for the
+  refusal.
+- `ingest_manifest_corpus` takes `session_factory=`. It calls
+  `require_homelab_backend()` first, then `load_check` (a `check.json` next
+  to the manifest) and the sha256 comparison: set
+  `WORDSWORTH_BACKEND_ENV=homelab` with `monkeypatch.setenv`, and build the
+  corpus directory with the helpers of `tests/test_ingest_manifest.py`
+  (`_write_check`, `_write_manifest`, `_put_pdf`); import them from that
+  module rather than copying them.
+- `backfill_pseudonyms.main()` takes no argv: monkeypatch `sys.argv` and the
+  module's `make_engine`/`make_session_factory`.
+- `delete_cli.main` and `seal_originals.main` take `session_factory=`,
+  `store=` (and `index=` / `keys=`) directly.
+- The per-unit tests (reprocess, seal_originals) switch maintenance on
+  between two units by monkeypatching the per-unit worker
+  (`reprocess.one`, `seal_originals.seal_one`) with a wrapper that calls the
+  real one and then `switch_on` on a separate committed session.
 
 ## Choices and rejected alternatives
 
@@ -63,15 +126,52 @@ A run that passed its check before `on` committed finishes the unit it is in
 (the current document or object). This change only guarantees that nothing
 starts a new unit after `on`; how long the migration waits is the switch's.
 
-## Testing without a network
+## Docs
 
-`ingest_corpus` and `ingest_manifest_corpus` build their backends after the
-check, so a test calls each function with maintenance on and gets the refusal
-without any backend. Each test calls its writer at the start-of-run check
-point.
+Code without docs fails CI. Every edit is **additive** to what is on `main`
+after the gate change; do not rewrite what the earlier changes wrote.
 
-## Docs and roadmap
+- `docs/reference/architecture.md`: extend the existing `## Maintenance mode`
+  section (written by the gate change) with a paragraph on the writers
+  outside a route: the six writers, the two check points, exit 75 for the
+  commands and 503 for reprocessing, the exclusions. Replace the gate's
+  one-line pointer to this change with that paragraph.
+- `docs/reference/cli.md`:
+  - In the existing `## wordsworth-maintenance` section, the gate change
+    wrote: "**In maintenance the 17 HTTP write routes answer 503 with
+    `Retry-After: 60` (see [maintenance mode](architecture.md#maintenance-mode));
+    the command-line writers do not refuse yet.**" Keep its first half and
+    replace "the command-line writers do not refuse yet" with: in maintenance
+    `wordsworth-ingest` (also `--manifest`), `wordsworth-delete`,
+    `wordsworth-backfill-pseudonyms` and `wordsworth-seal-originals` stop
+    with exit 75 and the message on stderr; a `--dry-run` still reports.
+    Change nothing else in that section.
+  - In the `## wordsworth-ingest` and `## wordsworth-delete` sections, one
+    line each: exit 75 in maintenance.
+  - `cli.md` has no section for `wordsworth-backfill-pseudonyms` or
+    `wordsworth-seal-originals`; do not create one.
+- `docs/how-to/originals-encryption.md`: next to the
+  `wordsworth-seal-originals` commands, one line: exit 75 in maintenance
+  (`--dry-run` and `--verify` still run).
+- `docs/how-to/grants.md`: next to the `wordsworth-backfill-pseudonyms`
+  commands (section "A token only resolves for its own document"), one line:
+  exit 75 in maintenance (`--dry-run` still runs); and under "Issue" and
+  "Revoke", one line each: `POST /grants` and `POST /grants/{grant_id}/revoke`
+  answer 503 with `Retry-After: 60` in maintenance.
+- `docs/how-to/roles.md`: one line that the role and group-role writes (API
+  and console) answer 503 with `Retry-After: 60` in maintenance, while the
+  console pages stay up.
+- `docs/reference/ingest.md`: `POST /ingest` and `POST /reprocess` answer 503
+  with `Retry-After: 60` in maintenance, before the upload is read;
+  `wordsworth-ingest` exits 75.
+- `docs/how-to/deleting-documents.md`: `DELETE /documents/{id}` and
+  `DELETE /dossiers/{id}` answer 503 in maintenance; `wordsworth-delete`
+  exits 75.
+- `docs/how-to/key-service.md`: a short "Maintenance mode for the cutover"
+  section: what pauses (17 routes, the writers), what stays up (search,
+  console pages, reveal), and how a script switches it
+  (`wordsworth-maintenance on|off|status --actor`).
 
-Code without docs fails CI, so the docs named in `tasks.md` change in the same
-build. The roadmap item stays `open`: maintenance mode is a step, not the
-cutover.
+## Roadmap
+
+The roadmap item stays `open`: maintenance mode is a step, not the cutover.
