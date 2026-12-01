@@ -171,6 +171,8 @@ manifest must pass, and `WORDSWORTH_BACKEND_ENV=homelab` is required. Without
 Both forms exit non-zero and print `key service unavailable` on stderr when
 the key service refuses, and do not go on to the next file — unlike a parse
 or anonymize failure, which is reported per file while the run continues.
+In maintenance mode both forms exit 75 and print the maintenance message on
+stderr instead of starting a new file ([maintenance mode](architecture.md#maintenance-mode)).
 
 ## `wordsworth-dossier-uit-herkomst` and `wordsworth-dossier-hernoem`
 
@@ -298,7 +300,9 @@ wordsworth-delete <document-id> [<document-id> ...] --actor <who> [--dry-run]
 `--actor` is required and is checked the same way the API checks a caller:
 only role `beheerder` (held via an active, unexpired grant naming it) or a
 label in `WORDSWORTH_GRANT_ISSUER_LABELS` may delete. Any other actor is
-refused and nothing is removed.
+refused and nothing is removed. In maintenance mode it exits 75 and prints
+the maintenance message on stderr instead
+([maintenance mode](architecture.md#maintenance-mode)).
 
 `--dry-run` reports the counts it would remove, using the exact same code
 path, and stops before the first removal — no store, index or database
@@ -377,7 +381,9 @@ wordsworth-maintenance status
 
 **In maintenance the paused HTTP write routes answer 503 with
 `Retry-After: 60` (see [maintenance mode](architecture.md#maintenance-mode));
-the command-line writers do not refuse yet.** The
+in maintenance `wordsworth-ingest` (also `--manifest`), `wordsworth-delete`,
+`wordsworth-backfill-pseudonyms` and `wordsworth-seal-originals` stop with
+exit 75 and the message on stderr; a `--dry-run` still reports.** The
 state is derived from the key-lifecycle audit stream (no cache, no new
 table), so every replica follows at once. `--actor` is required for `on` and
 `off` and is recorded as the event's actor; there is no further role check —

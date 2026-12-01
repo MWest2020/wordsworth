@@ -189,7 +189,10 @@ curl -XDELETE $API/documents/<document-id>
 ```
 
 404 for an unknown id, 403 for a caller who may not. The API has no dry run —
-the CLI is where a human looks first.
+the CLI is where a human looks first. In maintenance mode `DELETE
+/documents/{id}` and `DELETE /dossiers/{id}` answer 503 with
+`Retry-After: 60` instead
+([maintenance mode](../reference/architecture.md#maintenance-mode)).
 
 ## The CLI
 
@@ -203,7 +206,8 @@ path as a real run, and stops before the first removal; `keys_destroyed` is
 the number of data keys a real run would destroy, and every key still exists
 afterwards. `--actor` is required
 and checked the same way as above; there is no implicit "whoever is running
-this".
+this". In maintenance mode the second form exits 75 and prints the
+maintenance message on stderr instead; `--dry-run` still runs.
 
 Each document commits on its own, like `wordsworth-dedupe` — a failure
 partway through a multi-document run leaves only the untouched ones for a

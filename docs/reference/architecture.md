@@ -214,8 +214,19 @@ The inventory (`tests/route_rows.py`) declares each paused route with
 `Row.paused=True`, checked both ways against `read_gate.declares_maintenance`
 by `tests/test_route_inventory_paused.py`.
 
-The writers outside a route (the command-line tools) follow in
-`key-service-cutover-maintenance-writers`.
+The command-line writers pause the same way, outside any route:
+`backfill_pseudonyms.py`, `ingest_corpus.py` (and `ingest_manifest.py`, its
+`--manifest` path), `delete_cli.py` and `seal_originals.py` call
+`maintenance.refuse_if_on_factory` before the first write of a run and again
+before each unit (a document or object), outside any per-item
+`try`/`except` -- the per-unit check must not become one document's failure.
+Each of their `main` turns `MaintenanceOn` into its message on stderr and
+exits 75 (`EX_TEMPFAIL`); a `--dry-run` writes nothing and is not refused.
+`reprocess.py` has no `main` -- reached only through `POST /reprocess`, its
+`run` raises `MaintenanceOn` and the app-level handler above answers with the
+same 503. Not guarded: `ingest_existing.py` (reached only through
+`POST /ingest`, already paused there) and the commands that write no key,
+mapping, registry, role, group-mapping or grant row.
 
 ## Configuration
 

@@ -21,10 +21,11 @@ incident sees which rows were derived and which were observed.
 from __future__ import annotations
 
 import argparse
+import sys
 
 from sqlalchemy import select
 
-from . import pseudonym_registry
+from . import maintenance, pseudonym_registry
 from .db import make_engine, make_session_factory
 from .ingest_lock import lock_for_process
 from .models import DocumentText
@@ -39,11 +40,15 @@ def run(session_factory, *, dry_run: bool) -> tuple[int, int]:
     and nothing is registered for a deleted document -- then the link under
     the audit chain lock, which is released at each commit
     (`docs/reference/lock-order.md`). A dry run locks nothing."""
+    if not dry_run:
+        maintenance.refuse_if_on_factory(session_factory)
     with session_factory() as session:
         ids = session.execute(select(DocumentText.document_id)
                               .order_by(DocumentText.document_id)).scalars().all()
     documenten = rijen = 0
     for document_id in ids:
+        if not dry_run:
+            maintenance.refuse_if_on_factory(session_factory)
         with session_factory() as session:
             if not dry_run:
                 lock_for_process(session, document_id)
@@ -69,7 +74,11 @@ def main() -> int:
                     help="tel wat er geregistreerd zou worden, schrijf niets")
     a = ap.parse_args()
 
-    documenten, rijen = run(make_session_factory(make_engine()), dry_run=a.dry_run)
+    try:
+        documenten, rijen = run(make_session_factory(make_engine()), dry_run=a.dry_run)
+    except maintenance.MaintenanceOn as exc:
+        print(str(exc), file=sys.stderr)
+        return 75
 
     wat = "zou registreren" if a.dry_run else "geregistreerd"
     print(f"backfill: {rijen} pseudonym(en) {wat}, over {documenten} document(en)")

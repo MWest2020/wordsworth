@@ -22,6 +22,7 @@ from .audit import current_state
 from .db import make_engine, make_session_factory
 from .document_keys import OriginalsKeyUnavailable
 from .embedder import OllamaEmbedder
+from . import maintenance
 from .manifest import ManifestEntry, load_check, read_manifest
 from .models import AuditRecord
 from .object_store import S3ObjectStore
@@ -156,14 +157,17 @@ def ingest_manifest_corpus(
         raise Sha256MismatchError(f"sha256 mismatch, aborting: {mismatches}")
 
     session_factory = session_factory or make_session_factory(make_engine())
+    maintenance.refuse_if_on_factory(session_factory)
     store = store or originals_from_config(S3ObjectStore.from_config())
     anonymizer = anonymizer or OpenAnonymiserAnonymizer()
     index = search_index or OpenSearchIndex.from_config()
     embedder = embedder or OllamaEmbedder.from_config()
     index.ensure_ready()
 
-    return [
-        _advance(session_factory, store, anonymizer, index, embedder, name,
-                 contents[name], dossier, manifest[name])
-        for name in sorted(contents)
-    ]
+    outcomes = []
+    for name in sorted(contents):
+        maintenance.refuse_if_on_factory(session_factory)
+        outcomes.append(_advance(session_factory, store, anonymizer, index,
+                                 embedder, name, contents[name], dossier,
+                                 manifest[name]))
+    return outcomes

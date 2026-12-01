@@ -7,6 +7,9 @@ copy makes the copy inconsistent, so there is a mode that pauses those writes
 while reads stay up. This module builds the state and the shared check; the
 HTTP gate (`wordsworth.read_gate_maintenance`) calls `refuse_if_on` and maps
 `MaintenanceOn` to a 503 with `Retry-After: 60`.
+The command-line writers (`reprocess.py`, `backfill_pseudonyms.py`,
+`ingest_corpus.py`, `ingest_manifest.py`, `delete_cli.py`, `seal_originals.py`)
+call `refuse_if_on_factory` instead, since they hold a session factory.
 
 The state is the latest `maintenance_entered`/`maintenance_left` event in
 `key_lifecycle_events`, read fresh on every call, with no cache -- so every
@@ -79,3 +82,13 @@ def refuse_if_on(session: Session) -> None:
     """
     if is_on(session):
         raise MaintenanceOn()
+
+
+def refuse_if_on_factory(session_factory) -> None:
+    """Open a short session and call `refuse_if_on`.
+
+    A helper over a factory exists because most writers hold a session
+    factory, not a session.
+    """
+    with session_factory() as session:
+        refuse_if_on(session)

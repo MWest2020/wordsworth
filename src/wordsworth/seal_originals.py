@@ -27,6 +27,7 @@ import json
 import sys
 from uuid import UUID
 
+from . import maintenance
 from .object_store import ObjectStore
 from .originals_seal import seal_one
 from .seal_candidates import candidates, classify, counts
@@ -46,10 +47,12 @@ def run(session_factory, store: ObjectStore, keys, *,
         return {"dry_run": True, "before": before, "would_seal": keys_in("legacy"),
                 "unreadable": keys_in("unreadable")}
 
+    maintenance.refuse_if_on_factory(session_factory)
     results = []
     done = {"sealed": 0, "scans": 0, "already_sealed": 0, "gone": 0,
             "skipped_deleted": 0, "skipped_moved": 0, "failed": 0}
     for c in work:
+        maintenance.refuse_if_on_factory(session_factory)
         try:
             with session_factory() as session:
                 outcome = seal_one(session, store, keys, c.document_id, c.object_key, c.kind)
@@ -117,7 +120,11 @@ def main(argv: list[str] | None = None, *, session_factory=None, store=None, key
 
         keys = originals_from_config(store).keys
 
-    report = run(session_factory, store, keys, dry_run=args.dry_run, ids=ids)
+    try:
+        report = run(session_factory, store, keys, dry_run=args.dry_run, ids=ids)
+    except maintenance.MaintenanceOn as exc:
+        print(str(exc), file=sys.stderr)
+        return 75
     print(json.dumps(report, indent=2, default=str))
     return 1 if report.get("failed") else 0
 

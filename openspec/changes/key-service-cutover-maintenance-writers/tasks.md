@@ -25,11 +25,11 @@ is out of scope and fails the reviewer.
 
 ## 1. Writers outside a route
 
-- [ ] `maintenance.refuse_if_on_factory(session_factory)` opens a short session
+- [x] `maintenance.refuse_if_on_factory(session_factory)` opens a short session
       and calls `refuse_if_on`. Proved by: a test in
       `tests/test_maintenance_writers.py` that it raises `MaintenanceOn` with
       maintenance on and returns with it off.
-- [ ] It is called at both check points of the table in `design.md` in
+- [x] It is called at both check points of the table in `design.md` in
       `reprocess.py`, `backfill_pseudonyms.py`, `ingest_corpus.py`,
       `ingest_manifest.py`, `delete_cli.py` and `seal_originals.py`, outside any
       per-item `try`/`except`. The `main` of `backfill_pseudonyms`,
@@ -45,7 +45,7 @@ is out of scope and fails the reviewer.
       `audit_records`, `pii_mappings`, `document_pseudonyms`, `document_keys`,
       `grants`, `roles` and `group_roles` are unchanged; for `seal_originals`
       the object store is unchanged too.
-- [ ] The per-unit check does not become a per-item failure. Proved by: in
+- [x] The per-unit check does not become a per-item failure. Proved by: in
       `tests/test_maintenance_writers_units.py`, a test for `reprocess.run` and
       one for `seal_originals.run` that switch maintenance on after the first
       unit (`design.md` "Testing without a network"): the first unit is
@@ -53,28 +53,28 @@ is out of scope and fails the reviewer.
       reprocess, no `note_failure` audit record exists; for seal_originals,
       the first object is sealed (its key row has `sealed_at` set) and the
       second is not.
-- [ ] A `--dry-run` still reports. Proved by: in
+- [x] A `--dry-run` still reports. Proved by: in
       `tests/test_maintenance_writers_units.py`, a test that
       `delete_cli.main([..., "--dry-run"])` with maintenance on exits 0 and
       prints its JSON report. The document must exist (an unknown id puts an
       `error` in the report, which exits 1): create one with `pipeline.ingest`
       as `tests/test_delete_cli.py` does.
-- [ ] Size. Proved by: `wc -l` of every touched module at or under 200
+- [x] Size. Proved by: `wc -l` of every touched module at or under 200
       (`reprocess.py` at most 198), and `uv run ruff check src/ tests/` clean.
 
 ## 2. Docs (code without docs fails CI)
 
 Additive edits only, exactly as listed in `design.md` "Docs":
 
-- [ ] `docs/reference/architecture.md`: the writers paragraph in the existing
+- [x] `docs/reference/architecture.md`: the writers paragraph in the existing
       `## Maintenance mode` section.
-- [ ] `docs/reference/cli.md`: the sentence in `## wordsworth-maintenance`
+- [x] `docs/reference/cli.md`: the sentence in `## wordsworth-maintenance`
       replaced, and one line each in `## wordsworth-ingest` and
       `## wordsworth-delete`. No new sections.
-- [ ] `docs/how-to/originals-encryption.md`, `docs/how-to/grants.md`,
+- [x] `docs/how-to/originals-encryption.md`, `docs/how-to/grants.md`,
       `docs/how-to/roles.md`, `docs/reference/ingest.md`,
       `docs/how-to/deleting-documents.md`: the lines named in `design.md`.
-- [ ] `docs/how-to/key-service.md`: a "Maintenance mode for the cutover"
+- [x] `docs/how-to/key-service.md`: a "Maintenance mode for the cutover"
       section.
 
 Proved by: `grep -n -i maintenance` finds the new text in each of the eight
@@ -84,7 +84,7 @@ PR.
 
 ## 3. Roadmap
 
-- [ ] In `docs/reference/roadmap.yml`, the open item "wordsworth cut over to
+- [x] In `docs/reference/roadmap.yml`, the open item "wordsworth cut over to
       the key service, verified": move "the HTTP gate
       (key-service-cutover-maintenance-gate) and the writers' pause (-writers)"
       from "Still open" to "Built" (the gate built in two changes,

@@ -32,6 +32,8 @@ HTTP: `POST /grants` `{recipient, allowed_types, document_id?, expires_at?}` →
 with the grant metadata (including `grant_id`). `--document` scopes the grant to a
 single document and is **required by default** — see the next section. A
 naive/invalid `expires_at` → 400.
+In maintenance mode `POST /grants` answers 503 with `Retry-After: 60` instead
+([maintenance mode](../reference/architecture.md#maintenance-mode)).
 
 ## Who may issue a grant
 
@@ -110,6 +112,10 @@ wordsworth grant show <grant_id>          # GET /grants/{id}
 ```sh
 wordsworth grant revoke <grant_id>        # POST /grants/{id}/revoke  (idempotent)
 ```
+In maintenance mode `POST /grants/{grant_id}/revoke` answers 503 with
+`Retry-After: 60` instead
+([maintenance mode](../reference/architecture.md#maintenance-mode)).
+
 After revocation, `POST /documents/{id}/reveal` with that grant returns 403.
 The `grant_revoked` record names who revoked it: the authenticated caller's
 label, or `onbekend` when auth is off, the same as `grant_issued` names who
@@ -240,6 +246,10 @@ oracle.
 > wordsworth-backfill-pseudonyms --dry-run   # telt eerst
 > wordsworth-backfill-pseudonyms
 > ```
+>
+> In maintenance mode the second form exits 75 and prints the maintenance
+> message on stderr instead of writing; `--dry-run` still runs
+> ([maintenance mode](../reference/architecture.md#maintenance-mode)).
 >
 > Backfilled rows are marked `backfilled`, not `minted`: reading stored text
 > cannot tell whether a token was minted there or arrived before the guard
