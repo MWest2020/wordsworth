@@ -534,7 +534,8 @@ def create_app(
                                         gates.corpus_read, _guard_grant_admin,
                                         _resolve_audit, embedder, identity,
                                         generator=generator,
-                                        pdf_views=store is not None))
+                                        pdf_views=store is not None,
+                                        maintenance=gates.maintenance))
         # Wat de browser van dit scherm mag maken: geen iframe (de Onthul-knop
         # is anders te clickjacken, met het auditspoor op naam van het
         # slachtoffer) en geen cross-site post (die kan het callerlabel van een
@@ -808,9 +809,6 @@ def create_app(
 
         if store is not None and search_index is not None:
 
-            @app.delete("/documents/{document_id}",
-                       summary="Delete a document's content (irreversible)",
-                       tags=["write"])
             def delete_document_endpoint(document_id: UUID, request: Request) -> dict:
                 """Remove the stored object, the stored text, the cached
                 redacted PDFs and box map, the pseudonyms, the mappings, the
@@ -832,9 +830,16 @@ def create_app(
                     session.commit()
                 return {"document_id": str(document_id), **counts.as_dict()}
 
-            @app.delete("/dossiers/{dossier_id}",
-                       summary="Delete a dossier (irreversible)",
-                       tags=["write"])
+            # The 503 comes before `gates.delete`'s 403: a paused write names
+            # only that it is paused, not whether the caller may have deleted
+            # anyway (key-service-cutover-maintenance-gate-routes "Order").
+            app.router.add_api_route(
+                "/documents/{document_id}", delete_document_endpoint,
+                methods=["DELETE"],
+                summary="Delete a document's content (irreversible)",
+                tags=["write"], dependencies=[Depends(gates.maintenance)],
+                route_class_override=read_gate.GateFirst)
+
             def delete_dossier_endpoint(dossier_id: UUID, request: Request) -> dict:
                 """Remove the dossier's memberships and the dossier row. A
                 member document is deleted, as above, only if it belongs to no
@@ -854,6 +859,13 @@ def create_app(
                                             detail="unknown dossier")
                     session.commit()
                 return {"dossier_id": str(dossier_id), **report.as_dict()}
+
+            app.router.add_api_route(
+                "/dossiers/{dossier_id}", delete_dossier_endpoint,
+                methods=["DELETE"],
+                summary="Delete a dossier (irreversible)",
+                tags=["write"], dependencies=[Depends(gates.maintenance)],
+                route_class_override=read_gate.GateFirst)
 
         @app.get("/export/anonymized.zip",
                  summary="Export de-identified document texts as a ZIP",
@@ -1640,7 +1652,6 @@ def create_app(
             with session_factory() as session:
                 return [_role_out(r) for r in roles_mod.listing(session)]
 
-        @app.post("/roles", summary="Maak een rol", tags=["write"])
         def create_role(request: Request, body: CreateRoleRequest) -> RoleResponse:
             """Een rol is een naam plus een verzameling PII-types.
 
@@ -1660,8 +1671,11 @@ def create_app(
                 session.commit()
             return out
 
-        @app.put("/roles/{name}/types", summary="Verander wat een rol toestaat",
-                 tags=["write"])
+        app.router.add_api_route(
+            "/roles", create_role, methods=["POST"], summary="Maak een rol",
+            tags=["write"], dependencies=[Depends(gates.maintenance)],
+            route_class_override=read_gate.GateFirst)
+
         def set_role_types(request: Request, name: str,
                            body: SetRoleTypesRequest) -> RoleResponse:
             """Werkt onmiddellijk door in elke grant die de rol noemt.
@@ -1683,8 +1697,12 @@ def create_app(
                 session.commit()
             return out
 
-        @app.post("/roles/{name}/deactivate", summary="Breakglass: zet een rol uit",
-                  tags=["write"])
+        app.router.add_api_route(
+            "/roles/{name}/types", set_role_types, methods=["PUT"],
+            summary="Verander wat een rol toestaat", tags=["write"],
+            dependencies=[Depends(gates.maintenance)],
+            route_class_override=read_gate.GateFirst)
+
         def deactivate_role(request: Request, name: str,
                             body: RoleSwitchRequest) -> RoleResponse:
             """Onmiddellijk, en zonder dat er één grant verandert.
@@ -1697,12 +1715,22 @@ def create_app(
             _guard_grant_admin(request)
             return _switch(request, name, body, roles_mod.deactivate)
 
-        @app.post("/roles/{name}/activate", summary="Zet een rol weer aan",
-                  tags=["write"])
+        app.router.add_api_route(
+            "/roles/{name}/deactivate", deactivate_role, methods=["POST"],
+            summary="Breakglass: zet een rol uit", tags=["write"],
+            dependencies=[Depends(gates.maintenance)],
+            route_class_override=read_gate.GateFirst)
+
         def activate_role(request: Request, name: str,
                           body: RoleSwitchRequest) -> RoleResponse:
             _guard_grant_admin(request)
             return _switch(request, name, body, roles_mod.activate)
+
+        app.router.add_api_route(
+            "/roles/{name}/activate", activate_role, methods=["POST"],
+            summary="Zet een rol weer aan", tags=["write"],
+            dependencies=[Depends(gates.maintenance)],
+            route_class_override=read_gate.GateFirst)
 
         def _switch(request, name, body, fn) -> RoleResponse:
             with session_factory() as session:
@@ -1732,8 +1760,6 @@ def create_app(
             with session_factory() as session:
                 return [_group_role_out(r) for r in group_roles_mod.listing(session)]
 
-        @app.put("/group-roles/{group}/{role}", summary="Koppel een groep aan een rol",
-                 tags=["write"])
         def put_group_role(request: Request, group: str, role: str) -> GroupRoleResponse:
             """Idempotent: een bestaand paar opnieuw koppelen verandert niets en
             schrijft geen event. 404 voor een onbekende rol, zoals
@@ -1750,9 +1776,12 @@ def create_app(
                 session.commit()
             return out
 
-        @app.delete("/group-roles/{group}/{role}",
-                   summary="Ontkoppel een groep van een rol (idempotent)",
-                   tags=["write"], status_code=204)
+        app.router.add_api_route(
+            "/group-roles/{group}/{role}", put_group_role, methods=["PUT"],
+            summary="Koppel een groep aan een rol", tags=["write"],
+            dependencies=[Depends(gates.maintenance)],
+            route_class_override=read_gate.GateFirst)
+
         def delete_group_role(request: Request, group: str, role: str) -> None:
             _guard_grant_admin(request)
             with session_factory() as session:
@@ -1760,6 +1789,13 @@ def create_app(
                                            actor=_actor(request),
                                            audit=_resolve_audit(session))
                 session.commit()
+
+        app.router.add_api_route(
+            "/group-roles/{group}/{role}", delete_group_role, methods=["DELETE"],
+            summary="Ontkoppel een groep van een rol (idempotent)",
+            tags=["write"], status_code=204,
+            dependencies=[Depends(gates.maintenance)],
+            route_class_override=read_gate.GateFirst)
 
     # Grant admin surface: issue / inspect / revoke reveal grants. Needs only a
     # grant store (no key provider) — mounts wherever grants are configured.
@@ -1785,9 +1821,6 @@ def create_app(
         def _grant_store(session):
             return grant_store_factory(session) if grant_store_factory else grant_store
 
-        @app.post("/grants", response_model=GrantResponse, status_code=201,
-                  tags=["admin"],
-                  summary="Issue a reveal grant (operator/admin; no caller auth yet)")
         def grant_issue(body: GrantIssueRequest, request: Request) -> GrantResponse:
             """Issue a grant permitting later reveal of the given PII types,
             scoped to one document and/or expiring. The document scope is
@@ -1852,6 +1885,13 @@ def create_app(
                 session.commit()
                 return _grant_response(grant)
 
+        app.router.add_api_route(
+            "/grants", grant_issue, methods=["POST"], response_model=GrantResponse,
+            status_code=201, tags=["admin"],
+            summary="Issue a reveal grant (operator/admin; no caller auth yet)",
+            dependencies=[Depends(gates.maintenance)],
+            route_class_override=read_gate.GateFirst)
+
         @app.get("/grants/{grant_id}", response_model=GrantResponse, tags=["admin"],
                  summary="Inspect a grant", dependencies=[Depends(gates.grant_read)])
         def grant_show(grant_id: str) -> GrantResponse:
@@ -1861,8 +1901,6 @@ def create_app(
                 raise HTTPException(status_code=404, detail="unknown grant")
             return _grant_response(grant)
 
-        @app.post("/grants/{grant_id}/revoke", response_model=GrantResponse,
-                  tags=["admin"], summary="Revoke a grant (idempotent)")
         def grant_revoke(grant_id: str, request: Request) -> GrantResponse:
             """Trek een grant in (idempotent). Zelfde issuer-scope als uitgeven:
             wie mag minten, mag intrekken — en omgekeerd niemand anders."""
@@ -1875,6 +1913,13 @@ def create_app(
                 session.commit()
                 grant = gs.get(grant_id)
             return _grant_response(grant)
+
+        app.router.add_api_route(
+            "/grants/{grant_id}/revoke", grant_revoke, methods=["POST"],
+            response_model=GrantResponse, tags=["admin"],
+            summary="Revoke a grant (idempotent)",
+            dependencies=[Depends(gates.maintenance)],
+            route_class_override=read_gate.GateFirst)
 
     return app
 

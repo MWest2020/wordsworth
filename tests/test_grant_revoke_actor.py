@@ -15,6 +15,8 @@ from wordsworth.key_audit import (
     JsonlKeyLifecycleAudit,
 )
 
+from inventory_app import _EmptyResult
+
 DOC = "8b4ad8ad-123b-406a-bdfa-4b30aed9199b"
 BODY = {"recipient": "r", "allowed_types": ["PERSON"], "document_id": DOC}
 
@@ -31,6 +33,9 @@ class _FakeSession:
 
     def get(self, _model, pk):
         return object() if str(pk) == DOC else None
+
+    def execute(self, *a, **kw):
+        return _EmptyResult()
 
 
 def _client(ka, **kw):

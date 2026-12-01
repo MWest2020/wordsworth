@@ -60,7 +60,7 @@ STATIC_DIR = Path(__file__).parent / "static"
 def build_router(session_factory, keys: dict[str, str],
                  search_index=None, guard=None, admin_guard=None,
                  audit=None, embedder=None, identity=None,
-                 generator=None, pdf_views=True) -> APIRouter:
+                 generator=None, pdf_views=True, maintenance=None) -> APIRouter:
     router = APIRouter(prefix="/console", tags=["console"])
 
     def _caller(request: Request) -> str:
@@ -153,7 +153,7 @@ def build_router(session_factory, keys: dict[str, str],
     # Rollen achter dezelfde poort als de rest van de console. Wie bepaalt wat
     # een rol mag, bepaalt wat iedereen met die rol mag zien.
     console_roles.mount(router, session_factory, TEMPLATES, _mag_beheren, _caller,
-                        audit)
+                        audit, maintenance=maintenance)
     # Leespoort en niet de beheerpoort: welke tokens er in welke documenten
     # staan is corpuskennis. Wie de lijsten aanpast doet dat in git, niet hier.
     console_feedback.mount(router, session_factory, TEMPLATES, _mag_lezen, _caller)
