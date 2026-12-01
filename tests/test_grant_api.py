@@ -13,13 +13,16 @@ from wordsworth.api import create_app
 from wordsworth.grants import InMemoryGrantStore
 from wordsworth.key_audit import JsonlKeyLifecycleAudit
 
+from inventory_app import _EmptyResult
+
 DOC = "8b4ad8ad-123b-406a-bdfa-4b30aed9199b"
 
 
 class _FakeSession:
     """Stand-in session: the in-memory grant store ignores it, and `get` only
     has to answer the existence check that `POST /grants` does on the document
-    it is scoped to."""
+    it is scoped to. `execute` answers the maintenance gate's query, empty
+    (key-service-cutover-maintenance-gate-routes)."""
 
     def __enter__(self):
         return self
@@ -32,6 +35,9 @@ class _FakeSession:
 
     def get(self, _model, pk):
         return object() if str(pk) == DOC else None
+
+    def execute(self, *a, **kw):
+        return _EmptyResult()
 
 
 def _app(gs, tmp_path, allow_global_grants=False):

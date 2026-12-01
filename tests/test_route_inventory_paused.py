@@ -17,7 +17,18 @@ from route_inventory import collect_routes
 from wordsworth import read_gate
 
 PAUSED = {("POST", "/ingest"), ("POST", "/reprocess"),
-         ("POST", "/datasets/pseudonymize")}
+         ("POST", "/datasets/pseudonymize"),
+         ("DELETE", "/documents/{document_id}"),
+         ("DELETE", "/dossiers/{dossier_id}"),
+         ("POST", "/roles"), ("PUT", "/roles/{name}/types"),
+         ("POST", "/roles/{name}/deactivate"),
+         ("POST", "/roles/{name}/activate"),
+         ("PUT", "/group-roles/{group}/{role}"),
+         ("DELETE", "/group-roles/{group}/{role}"),
+         ("POST", "/grants"), ("POST", "/grants/{grant_id}/revoke"),
+         ("POST", "/console/roles"), ("POST", "/console/roles/switch"),
+         ("POST", "/console/group-roles"),
+         ("POST", "/console/group-roles/delete")}
 
 
 def paused_mismatch(routes: dict, rows=ROWS) -> set:
@@ -33,7 +44,7 @@ def test_the_walk_on_the_real_application():
     assert paused_mismatch(collect_routes(full_app())) == set()
 
 
-def test_exactly_three_rows_are_paused():
+def test_exactly_seventeen_rows_are_paused():
     assert {(r.method, r.path) for r in ROWS if r.paused} == PAUSED
 
 

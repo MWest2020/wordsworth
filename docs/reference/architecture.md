@@ -182,16 +182,39 @@ reads the request body, so a paused upload is never spooled. An app-level
 handler, `@app.exception_handler(maintenance.MaintenanceOn)`, maps the same
 exception to the same 503 when it is raised from inside a route body instead.
 
-Three upload routes pause this way: `POST /ingest`, `POST /reprocess` and
-`POST /datasets/pseudonymize`. Reads stay up throughout — nothing but a
-paused write checks the state, so a read never pays for the query. Because
-the state is read fresh on every check, every replica follows the moment it
-is switched, without a restart. The inventory (`tests/route_rows.py`)
-declares each paused route with `Row.paused=True`, checked both ways against
-`read_gate.declares_maintenance` by `tests/test_route_inventory_paused.py`.
+Seventeen routes pause this way: the three uploads (`POST /ingest`,
+`POST /reprocess`, `POST /datasets/pseudonymize`), the two deletions
+(`DELETE /documents/{document_id}`, `DELETE /dossiers/{dossier_id}`), the six
+role and group-role writes (`POST /roles`, `PUT /roles/{name}/types`,
+`POST /roles/{name}/deactivate`, `POST /roles/{name}/activate`,
+`PUT /group-roles/{group}/{role}`, `DELETE /group-roles/{group}/{role}`), the
+two grant writes (`POST /grants`, `POST /grants/{grant_id}/revoke`) and the
+four console role writes (`POST /console/roles`, `POST /console/roles/switch`,
+`POST /console/group-roles`, `POST /console/group-roles/delete`) — the same
+database `key-service-cutover-switch`'s migration copies and verifies.
+Deletion is paused too, so the migration's verification needs no tolerance
+for a deletion mid-copy.
 
-The other paused routes follow in `key-service-cutover-maintenance-gate-routes`;
-the writers outside a route (the command-line tools) in
+Not paused, on purpose: every GET, reveal and `reveal.pdf`, feedback, topics,
+topic labels, summaries, the console's topic and combination writes, console
+login, and the console's `GET /roles` page — none of them touches the state
+the migration copies.
+
+On the three uploads the caller's right is checked by a declared gate before
+the maintenance gate runs, so an unauthorised caller still gets its own 403.
+On the other fourteen the caller's right is checked in the body (or, for the
+two deletions, in `gates.delete` called from the body), so the maintenance
+503 comes first there and tells an unauthorised caller only that writes are
+paused.
+
+Reads stay up throughout — nothing but a paused write checks the state, so a
+read never pays for the query. Because the state is read fresh on every
+check, every replica follows the moment it is switched, without a restart.
+The inventory (`tests/route_rows.py`) declares each paused route with
+`Row.paused=True`, checked both ways against `read_gate.declares_maintenance`
+by `tests/test_route_inventory_paused.py`.
+
+The writers outside a route (the command-line tools) follow in
 `key-service-cutover-maintenance-writers`.
 
 ## Configuration
