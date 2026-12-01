@@ -375,7 +375,9 @@ wordsworth-maintenance off --actor <who>
 wordsworth-maintenance status
 ```
 
-**This change only records the state: nothing refuses a write yet.** The
+**In maintenance the paused HTTP write routes answer 503 with
+`Retry-After: 60` (see [maintenance mode](architecture.md#maintenance-mode));
+the command-line writers do not refuse yet.** The
 state is derived from the key-lifecycle audit stream (no cache, no new
 table), so every replica follows at once. `--actor` is required for `on` and
 `off` and is recorded as the event's actor; there is no further role check —

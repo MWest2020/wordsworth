@@ -74,7 +74,7 @@ def gate_of(route) -> str | None:
         return None
     for dependency in dependant.dependencies:
         call = getattr(dependency, "call", None)
-        if isinstance(call, Gate):
+        if isinstance(call, Gate) and call.name != "maintenance":
             return call.name
     return None
 
@@ -113,11 +113,12 @@ class Gates:
     grant_read: Gate
     grant_admin: Gate
     delete: Callable[[Request, object], None]
+    maintenance: Gate | None = None
 
 
 def build(*, keys, identity, corpus_read_labels: list[str] | None,
           grant_issuer_labels: list[str] | None, grants_configured: bool,
-          settings) -> Gates:
+          settings, session_factory=None) -> Gates:
     """Resolve the two label lists against ``settings`` and build the gates.
 
     ``auth_enabled`` follows exactly what the auth middleware mounts on
@@ -156,6 +157,24 @@ def build(*, keys, identity, corpus_read_labels: list[str] | None,
             raise HTTPException(status_code=403,
                                 detail="caller not authorized to delete")
 
+    maintenance_gate = None
+    if session_factory is not None:
+        from . import read_gate_maintenance
+
+        maintenance_gate = read_gate_maintenance.MaintenanceGate(session_factory)
+
     return Gates(auth_enabled=auth_enabled, corpus_read=corpus_read(readers),
                  grant_read=grant_read(readers, issuers, auth_enabled),
-                 grant_admin=grant_admin(issuers, auth_enabled), delete=delete)
+                 grant_admin=grant_admin(issuers, auth_enabled), delete=delete,
+                 maintenance=maintenance_gate)
+
+
+def __getattr__(name: str):
+    """``MaintenanceGate`` and ``declares_maintenance`` live in
+    ``read_gate_maintenance``, imported here (not at module top) so either
+    module can be imported first (design.md "The import cycle")."""
+    if name in ("MaintenanceGate", "declares_maintenance"):
+        from . import read_gate_maintenance
+
+        return getattr(read_gate_maintenance, name)
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

@@ -11,6 +11,7 @@ import io
 
 from fastapi.testclient import TestClient
 
+import inventory_app
 from wordsworth.api import create_app
 
 
@@ -52,8 +53,11 @@ def test_document_meta_endpoint_registered_with_db():
 # --- provenance (ingest-records-source): rejected before any backend is touched -
 
 def _wired_app():
+    # A real request reaches the maintenance gate, which opens a session;
+    # object() cannot be called, so this needs a stand-in session that can
+    # answer the gate's query (reads as maintenance off).
     return create_app(
-        session_factory=object(),
+        session_factory=inventory_app._FakeSession,
         search_index=object(),
         embedder=object(),
         store=object(),

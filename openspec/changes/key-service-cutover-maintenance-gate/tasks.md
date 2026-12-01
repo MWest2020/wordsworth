@@ -33,7 +33,7 @@ is out of scope and fails the reviewer.
 
 ## 1. The gate
 
-- [ ] `MaintenanceGate` and `declares_maintenance` in
+- [x] `MaintenanceGate` and `declares_maintenance` in
       `src/wordsworth/read_gate_maintenance.py`, re-exported from `read_gate`
       through its module-level `__getattr__` (`design.md` "The import
       cycle"). Proved by: tests in `tests/test_maintenance_routes.py` that
@@ -43,7 +43,7 @@ is out of scope and fails the reviewer.
       (`subprocess.run([sys.executable, "-c", "import
       wordsworth.read_gate_maintenance"], check=True)`); `wc -l` of both
       modules at or under 200.
-- [ ] `gate_of` skipping the gate by name, the `session_factory` keyword of
+- [x] `gate_of` skipping the gate by name, the `session_factory` keyword of
       `build`, the `Gates.maintenance` field, and the app-level handler spelled
       `@app.exception_handler(maintenance.MaintenanceOn)`. Proved by: tests in
       `tests/test_maintenance_routes.py` that, with maintenance on, each of the
@@ -57,26 +57,26 @@ is out of scope and fails the reviewer.
 
 ## 2. The three upload routes
 
-- [ ] The gate declared last, with `route_class_override=GateFirst`, on
+- [x] The gate declared last, with `route_class_override=GateFirst`, on
       `POST /ingest`, `POST /reprocess` and `POST /datasets/pseudonymize`, the
       last two rewritten to `app.router.add_api_route` (`design.md`
       "Registration"). Proved by: `Row.paused=True` on exactly those three rows
       in `tests/route_rows.py`, and `tests/test_route_inventory_paused.py`
       asserting `paused_mismatch(collect_routes(full_app()))` is empty and
       that exactly three rows carry `paused=True`.
-- [ ] The check bites. Proved by: the two reach tests of `design.md` "The
+- [x] The check bites. Proved by: the two reach tests of `design.md` "The
       inventory" in `tests/test_route_inventory_paused.py`, each giving a
       non-empty mismatch naming the route; and the existing
       `tests/test_route_inventory.py` (registration count included) and
       `tests/test_ingest_gate.py` still green.
-- [ ] Each paused route writes nothing. Proved by: in the 503 test of §1, the
+- [x] Each paused route writes nothing. Proved by: in the 503 test of §1, the
       row counts of `documents`, `audit_records`, `pii_mappings`,
       `document_pseudonyms`, `document_keys`, `grants`, `roles` and
       `group_roles` are the same before and after.
-- [ ] Order. Proved by: a test in `tests/test_maintenance_routes.py` that with
+- [x] Order. Proved by: a test in `tests/test_maintenance_routes.py` that with
       maintenance on, `kderde` (on no list) gets 403 on each of the three
       routes, not 503.
-- [ ] `tests/test_ingest_endpoint.py::_wired_app` passes
+- [x] `tests/test_ingest_endpoint.py::_wired_app` passes
       `session_factory=inventory_app._FakeSession`, and
       `tests/test_read_gate_writes.py` moves `POST /reprocess` from the
       malformed-JSON 422 test to a 403 test (`design.md` "Existing tests with
@@ -87,27 +87,27 @@ is out of scope and fails the reviewer.
 In a new `tests/test_maintenance_reads.py`, so neither test file passes 200
 lines.
 
-- [ ] The refusal comes before the body is read. Proved by: a test using the
+- [x] The refusal comes before the body is read. Proved by: a test using the
       `forms_read` monkeypatch technique of `tests/test_ingest_gate.py`, on
       the test app above with maintenance on: a `klezer` upload to `/ingest`
       gets the 503 and `Request.form` was never called.
-- [ ] Replicas follow without a restart. Proved by: a test with two
+- [x] Replicas follow without a restart. Proved by: a test with two
       `full_app(session_factory=session_factory)` instances on one database:
       after `switch_on` both answer `POST /reprocess` (as `klezer`) with the
       503, and after `switch_off` neither does.
 
 ## 4. Docs and stale statements (code without docs fails CI)
 
-- [ ] `docs/reference/architecture.md`: the `## Maintenance mode` section of
+- [x] `docs/reference/architecture.md`: the `## Maintenance mode` section of
       `design.md` "Docs and stale statements". Proved by: the section exists
       and CI's docs gates are green.
-- [ ] `docs/reference/cli.md`, section `wordsworth-maintenance`: the sentence
+- [x] `docs/reference/cli.md`, section `wordsworth-maintenance`: the sentence
       "This change only records the state: nothing refuses a write yet."
       replaced by the literal sentence in `design.md`; nothing else in the
       section changes. Proved by: `grep -n "nothing refuses a write yet"
       docs/reference/cli.md` finds nothing, and `grep -n "the command-line
       writers do not refuse yet" docs/reference/cli.md` finds the new one.
-- [ ] `src/wordsworth/maintenance.py` and `src/wordsworth/maintenance_cli.py`:
+- [x] `src/wordsworth/maintenance.py` and `src/wordsworth/maintenance_cli.py`:
       the docstrings no longer say nothing calls `refuse_if_on` or nothing
       refuses a write. Proved by: `grep -n -i "nothing calls\|nothing refuses"
       src/wordsworth/maintenance.py src/wordsworth/maintenance_cli.py` finds

@@ -47,6 +47,7 @@ from .pii_categories import (
 )
 from .ingest_lock import IngestRaceError
 from . import document_gone, ingest_existing, read_gate
+from . import maintenance
 from .pipeline import (
     current_state, dossiers_of, get_anonymized_text, ingest,
     process, register_live,
@@ -469,9 +470,21 @@ def create_app(
     gates = read_gate.build(
         keys=keys, identity=identity, corpus_read_labels=corpus_read_labels,
         grant_issuer_labels=grant_issuer_labels, settings=default_settings,
-        grants_configured=grant_store is not None or grant_store_factory is not None)
+        grants_configured=grant_store is not None or grant_store_factory is not None,
+        session_factory=session_factory)
     auth_enabled = gates.auth_enabled
     _guard_grant_admin = gates.grant_admin
+
+    if session_factory is not None:
+        from starlette.responses import JSONResponse
+
+        @app.exception_handler(maintenance.MaintenanceOn)
+        def maintenance_on(request: Request, exc: maintenance.MaintenanceOn):
+            """A write that raises this from inside its route body (the
+            writers change) gets the same 503 the gate answers before the
+            body runs."""
+            return JSONResponse({"detail": str(exc)}, status_code=503,
+                                headers={"Retry-After": "60"})
 
     def _resolve_audit(session) -> KeyLifecycleAudit:
         """The key-lifecycle stream, bound to the caller's session.
@@ -1212,7 +1225,7 @@ def create_app(
             "/ingest", ingest_documents, methods=["POST"],
             response_model=IngestResponse, tags=["write"],
             summary="Ingest one or more PDFs through the full straat",
-            dependencies=[Depends(gates.corpus_read)],
+            dependencies=[Depends(gates.corpus_read), Depends(gates.maintenance)],
             route_class_override=read_gate.GateFirst)
 
         # Backfill: re-run the reversible de-identify over already-processed
@@ -1221,9 +1234,6 @@ def create_app(
         # reprocessing with the irreversible driver would be pointless.
         if anonymizer_factory is not None:
 
-            @app.post("/reprocess", response_model=ReprocessResponse,
-                      tags=["write"], dependencies=[Depends(gates.corpus_read)],
-                      summary="Backfill: re-de-identify documents reversibly")
             def reprocess(body: ReprocessRequest | None = None) -> ReprocessResponse:
                 """Re-run the (reversible) de-identify over the given documents,
                 or all INDEXED ones by default. Continue-on-failure: a transient
@@ -1258,15 +1268,19 @@ def create_app(
                 return ReprocessResponse(total=len(ids), problems=problems,
                                          entity_counts=entity_counts, **counts)
 
+            app.router.add_api_route(
+                "/reprocess", reprocess, methods=["POST"],
+                response_model=ReprocessResponse, tags=["write"],
+                summary="Backfill: re-de-identify documents reversibly",
+                dependencies=[Depends(gates.corpus_read), Depends(gates.maintenance)],
+                route_class_override=read_gate.GateFirst)
+
     # Dataset path (add-dataset-pseudonymisation): column-selected, profile-driven
     # pseudonymisation of CSV with the SAME derivation as documents. Reversible
     # mode only (needs a key provider + mapping store per session).
     if (session_factory is not None
             and (key_provider is not None or key_provider_factory is not None)):
 
-        @app.post("/datasets/pseudonymize", response_model=DatasetResponse,
-                  tags=["write"], dependencies=[Depends(gates.grant_admin)],
-                  summary="Pseudonymise selected CSV columns by profile")
         def datasets_pseudonymize(
             file: UploadFile = File(..., description="CSV with a header row"),
             profile: str | None = Form(None, description="inline profile JSON"),
@@ -1341,6 +1355,13 @@ def create_app(
             return DatasetResponse(csv=buf.getvalue(), warnings=warnings,
                                    combinations=unbroken,
                                    dataset_id=str(doc.id), audit_seq=rec.seq, **stats)
+
+        app.router.add_api_route(
+            "/datasets/pseudonymize", datasets_pseudonymize, methods=["POST"],
+            response_model=DatasetResponse, tags=["write"],
+            summary="Pseudonymise selected CSV columns by profile",
+            dependencies=[Depends(gates.grant_admin), Depends(gates.maintenance)],
+            route_class_override=read_gate.GateFirst)
 
     # Key-gated reveal: turn a document's pseudonyms back into originals, but
     # only the PII types a grant authorises. Mounted only when a key provider and
