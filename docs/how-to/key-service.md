@@ -312,3 +312,30 @@ volume is built in any key-service change yet (see ADR-0009's residuals).
 cluster that holds a valid service token can reach this service. Treat the
 token as the only boundary for now, and deploy the policy before relying on
 network isolation.
+
+## Maintenance mode for the cutover
+
+The switch's migration (`key-service-cutover-switch`) copies wordsworth's key
+state into this service and verifies the copy; a write of that state during
+the copy would make the copy inconsistent, so there is a mode that pauses
+those writes while reads stay up.
+
+**What pauses.** Seventeen HTTP routes (the three uploads, the two
+deletions, the role/group-role writes, the grant writes and the four console
+role writes — see [maintenance mode](../reference/architecture.md#maintenance-mode))
+answer 503 with `Retry-After: 60`, and the command-line writers
+(`wordsworth-backfill-pseudonyms`, `wordsworth-ingest`, `wordsworth-delete`,
+`wordsworth-seal-originals`) exit 75; reprocessing has no command and answers
+the same 503.
+
+**What stays up.** Search, every console page, and reveal — none of them
+touches the key state the migration copies.
+
+**How it is switched**, from a console script run where wordsworth's
+database is reachable ([cli.md](../reference/cli.md#wordsworth-maintenance)):
+
+```bash
+wordsworth-maintenance on --actor <who>
+wordsworth-maintenance off --actor <who>
+wordsworth-maintenance status
+```

@@ -126,6 +126,11 @@ curl -XPUT $API/group-roles/hr-afdeling/HR
 curl -XDELETE $API/group-roles/hr-afdeling/HR
 ```
 
+In onderhoudsmodus antwoorden de rol- en groep-rol-schrijfacties — de
+API-routes hierboven én de rollen-sectie van de console — met 503 en
+`Retry-After: 60`; de consolepagina's zelf blijven bereikbaar
+([maintenance mode](../reference/architecture.md#maintenance-mode)).
+
 `caller_holds_role` beslist nu over twee bronnen — een grant op naam, of een
 groep op de verzekerde aanmelding — met dezelfde regel voor beide: eerst wordt
 gecontroleerd of de rol bestaat en actief is, pas dan wie hem houdt. Dit gebruikt

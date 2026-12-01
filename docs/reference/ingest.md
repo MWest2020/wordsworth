@@ -83,6 +83,11 @@ outage) still continues the batch, exactly as before.
 exit non-zero, print `key service unavailable` on stderr, and do not go on to
 the next file.
 
+In maintenance mode `POST /ingest` and `POST /reprocess` answer 503 with
+`Retry-After: 60` before the upload is read; `wordsworth-ingest` (also
+`--manifest`) exits 75 instead
+([maintenance mode](architecture.md#maintenance-mode)).
+
 ## Ingest racing a deletion
 
 Content already ingested is the live document for its bytes. Before writing
