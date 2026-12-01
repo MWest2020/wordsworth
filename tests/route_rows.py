@@ -26,6 +26,8 @@ class Row:
     #: the ten routes that keep calling `_guard_grant_admin` from their body are
     #: not, and declaration is not meaningful for any other policy.
     declared: bool = True
+    #: Whether the route also declares the maintenance gate (key-service-cutover-maintenance-gate).
+    paused: bool = False
 
 
 # --- API -------------------------------------------------------------------
@@ -48,9 +50,11 @@ _API_WRITE = [
     Row("PATCH", "/topics/{topic_id}", "corpus-read", "renames what every reader sees"),
     Row("POST", "/topics/{topic_id}/label", "corpus-read", "labels one topic"),
     Row("POST", "/dossiers/{dossier_id}/summaries", "corpus-read", "makes summaries"),
-    Row("POST", "/reprocess", "corpus-read", "problems keyed by document id"),
+    Row("POST", "/reprocess", "corpus-read", "problems keyed by document id",
+        paused=True),
     Row("POST", "/ingest", "corpus-read",
-        "writes documents and dossier memberships readers see (#526)"),
+        "writes documents and dossier memberships readers see (#526)",
+        paused=True),
 ]
 _API_OTHER = [
     Row("GET", "/roles", "grant-admin", "roles decide what a grant reveals",
@@ -67,7 +71,8 @@ _API_OTHER = [
     Row("POST", "/grants", "grant-admin", "mints a grant", declared=False),
     Row("POST", "/grants/{grant_id}/revoke", "grant-admin", "revokes a grant",
         declared=False),
-    Row("POST", "/datasets/pseudonymize", "grant-admin", "a token lookup"),
+    Row("POST", "/datasets/pseudonymize", "grant-admin", "a token lookup",
+        paused=True),
     Row("DELETE", "/documents/{document_id}", "delete", "irreversible"),
     Row("DELETE", "/dossiers/{dossier_id}", "delete", "irreversible"),
     Row("POST", "/documents/{document_id}/reveal", "grant", "decided by the grant"),

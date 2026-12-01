@@ -6,8 +6,9 @@ like `wordsworth-delete` -- `wordsworth` itself (`client.py`) is the stdlib
 HTTP client with no database access, so this cannot be a `wordsworth`
 subcommand without a new, unneeded HTTP admin route.
 
-This change only records the state (`maintenance.py`); nothing refuses a
-write yet -- that is a later change, over `maintenance.refuse_if_on`.
+This records the state (`maintenance.py`); the HTTP gate
+(`wordsworth.read_gate_maintenance`) refuses a paused write over
+`maintenance.refuse_if_on` -- this command-line surface does not refuse yet.
 
 ```
 wordsworth-maintenance on --actor <who>
@@ -66,8 +67,8 @@ def main(argv: list[str] | None = None, *, session_factory=None) -> int:
     ap = argparse.ArgumentParser(
         prog="wordsworth-maintenance",
         description="Turn maintenance mode on or off, or report its state. "
-                    "This change only records the state; nothing refuses a "
-                    "write yet.")
+                    "This records the state; the HTTP gate refuses a paused "
+                    "write, this command-line surface does not yet.")
     sub = ap.add_subparsers(dest="command", required=True)
 
     on = sub.add_parser("on", help="pause writes (records the state only)")

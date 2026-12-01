@@ -162,6 +162,38 @@ undo it. `openspec/changes/key-service-cutover-seam/design.md` lists
 everything else the two drivers are known to differ on and that the
 contract tests therefore assert separately rather than compare.
 
+## Maintenance mode
+
+The switch's migration (`key-service-cutover-switch`) copies key state into
+the key service and verifies the copy; a write of that state during the copy
+would make the copy inconsistent. `wordsworth.maintenance` holds the state
+(the latest `maintenance_entered`/`maintenance_left` event in
+`key_lifecycle_events`, read fresh on every check, no cache) and the shared
+check, `refuse_if_on`.
+
+Over HTTP, `MaintenanceGate` (`wordsworth.read_gate_maintenance`, re-exported
+as `read_gate.MaintenanceGate`) is a declared gate like the caller-right
+gates: while maintenance is on it answers 503 with `Retry-After: 60` and a
+detail naming maintenance. It is declared **last**, after the route's
+caller-right gate, so a caller that gate would refuse anyway still gets its
+own 403 — maintenance only decides once the caller is already allowed to
+write. `GateFirst` runs it, like the other declared gates, before FastAPI
+reads the request body, so a paused upload is never spooled. An app-level
+handler, `@app.exception_handler(maintenance.MaintenanceOn)`, maps the same
+exception to the same 503 when it is raised from inside a route body instead.
+
+Three upload routes pause this way: `POST /ingest`, `POST /reprocess` and
+`POST /datasets/pseudonymize`. Reads stay up throughout — nothing but a
+paused write checks the state, so a read never pays for the query. Because
+the state is read fresh on every check, every replica follows the moment it
+is switched, without a restart. The inventory (`tests/route_rows.py`)
+declares each paused route with `Row.paused=True`, checked both ways against
+`read_gate.declares_maintenance` by `tests/test_route_inventory_paused.py`.
+
+The other paused routes follow in `key-service-cutover-maintenance-gate-routes`;
+the writers outside a route (the command-line tools) in
+`key-service-cutover-maintenance-writers`.
+
 ## Configuration
 
 - **Secrets** via SOPS+age or OpenBao only — never hardcoded, never client-side,

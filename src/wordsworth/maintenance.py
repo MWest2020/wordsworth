@@ -4,8 +4,9 @@
 The switch's migration (`key-service-cutover-switch`) copies key state into
 the key service and verifies the copy. Any write of that state during the
 copy makes the copy inconsistent, so there is a mode that pauses those writes
-while reads stay up. This module builds the state and the shared check only;
-nothing calls `refuse_if_on` yet, so this change refuses no write.
+while reads stay up. This module builds the state and the shared check; the
+HTTP gate (`wordsworth.read_gate_maintenance`) calls `refuse_if_on` and maps
+`MaintenanceOn` to a 503 with `Retry-After: 60`.
 
 The state is the latest `maintenance_entered`/`maintenance_left` event in
 `key_lifecycle_events`, read fresh on every call, with no cache -- so every
@@ -72,8 +73,9 @@ def switch_off(session: Session, *, actor: str) -> bool:
 def refuse_if_on(session: Session) -> None:
     """Raise `MaintenanceOn` when maintenance mode is on; return when off.
 
-    Nothing calls this in this change -- later changes map `MaintenanceOn` to
-    503 with `Retry-After: 60` over HTTP, and exit 75 from a command.
+    The HTTP gate (`wordsworth.read_gate_maintenance.MaintenanceGate`) calls
+    this and maps `MaintenanceOn` to 503 with `Retry-After: 60`; a later
+    change does the same from a command, with exit 75.
     """
     if is_on(session):
         raise MaintenanceOn()
