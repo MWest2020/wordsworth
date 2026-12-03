@@ -1,6 +1,6 @@
 ---
 status: draft
-last_reviewed: 2026-09-03
+last_reviewed: 2026-12-03
 ---
 
 # Evaluation run
@@ -58,9 +58,11 @@ python -m wordsworth.eval.pii_run gold.jsonl [--layers deterministic,openanonymi
 - **Gold format:** JSONL, one document per line:
   `{"id": "...", "text": "...", "entities": [{"start": 10, "end": 25, "type": "PERSON"}]}`
   (character offsets, half-open, upper-case types; spans must be in range and
-  non-overlapping — a malformed line is a hard error). Real gold corpora live
-  outside the repo; `tests/fixtures/pii_gold_synthetic.jsonl` is a synthetic
-  10-document smoke set with invented names and test BSNs.
+  non-overlapping — a malformed line is a hard error). Gold text never lives
+  in the repo: `tests/fixtures/pii_gold_synthetic.jsonl` is a synthetic
+  10-document smoke set with invented names and test BSNs, and the labelled
+  set of 29 published Woo excerpts is committed as offsets and hashes only and
+  rebuilt from the public PDFs (`docs/reference/pii-gold-woo.md`).
 - **Metrics:** precision / recall / F1 per type and overall, at **span** level
   (exact start/end/type) and **token** level (a whitespace token of a gold span
   counts when a same-type prediction covers it, so `van Dijk` for `Janine van
@@ -71,6 +73,10 @@ python -m wordsworth.eval.pii_run gold.jsonl [--layers deterministic,openanonymi
   needs the service at `WORDSWORTH_OPENANONYMISER_URL` (local, no cloud). A
   service failure is a hard error, never an empty result. Read-only: nothing is
   ingested, indexed or audited.
+- **Offsets from the service** are relative to the text without its leading
+  whitespace (#605), so on a text or chunk that starts with whitespace the
+  `openanonymiser` layer scores lower than it detects. Meting 09 reports both
+  numbers.
 
 ### The `dutch_particle_name` layer (particle-names-measured)
 
@@ -122,6 +128,14 @@ names is `openanonymiser`, so the full-pipeline number (adding that layer) is
 above.
 
 Recall on real documents is unknown.
+
+Update 2026-12-03: with the service reachable from the cluster,
+[meting 08](../explanation/meting-overdetectie-08.md) ran this layer on the
+fixture (it adds nothing there: its one name is one OpenAnonymiser already
+finds) and [meting 09](../explanation/meting-pii-woo-09.md) on 29 published Woo
+excerpts (one hit, exact, also found by OpenAnonymiser). Those are officials'
+names in published text, so the sentence above still stands for unredacted
+documents.
 
 The Gooise Meren miss is not closed by this change: document `1c87f856`
 (pilot report, wordsworth #284) keeps its readable name until
@@ -269,7 +283,12 @@ untraceable.
   measures ranking without anyone judging, with a stated bias.
 - **Detection precision and recall.** `pii_run` needs a gold file with character
   offsets. A real corpus has no offsets, so it cannot produce precision, recall
-  or a leak count. `pii_gold_synthetic.jsonl` remains the only labelled source.
+  or a leak count — until someone annotates it. Since 2026-12-03 there is
+  such a set: 29 excerpts of published Gelderland Woo documents, 507 spans,
+  a second annotator on 8 of them ([meting 09](../explanation/meting-pii-woo-09.md),
+  `docs/reference/pii-gold-woo.md`). Its recall is recall on what the
+  publisher left in (officials acting in function, organisations, letterheads),
+  not on what it redacted.
 
 "We have a real corpus now" reads easily as "we measure everything for real
 now". It does not. The corpus buys reality about the pipeline, not about

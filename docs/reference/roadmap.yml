@@ -38,6 +38,7 @@ phases:
 done_means:
   - {item: "Pilot report filled in, ranking gate passed", status: done, evidence: "https://github.com/MWest2020/wordsworth/pull/284"}
   - {item: "PII read on a sample of the anonymised output", status: done, evidence: "https://github.com/MWest2020/wordsworth/pull/284"}
+  - {item: "Detection measured against a labelled set of real published documents: 29 Gelderland Woo excerpts, 507 gold spans (offsets only in git), second annotator F1 0.95; metingen 07/08/09 run in the cluster on 3 Dec 2026, per type and layer (all 11 officials' names found; PERSON precision 0.05 with lists; OpenAnonymiser offset shift #605)", status: done, evidence: "https://github.com/MWest2020/wordsworth/blob/main/docs/explanation/meting-pii-woo-09.md"}
   - {item: "No untokenised names left (names with particles like ter, van der): the reprocess with a count-only check is built (#449) and deployed (homelab#58); the run over the dossier is next", status: open, evidence: "https://github.com/MWest2020/wordsworth/pull/449"}
   - {item: "A redacted PDF for every reversible document in the dossier", status: open, evidence: "https://github.com/MWest2020/wordsworth/issues/259"}
   - {item: "Console for the key user: deleted documents hidden, a dossier home (built in #426, in production since 2026-11-14 with homelab#58)", status: done, evidence: "https://github.com/MWest2020/homelab/pull/58"}
