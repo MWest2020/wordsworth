@@ -1,6 +1,6 @@
 ---
 status: draft
-last_reviewed: 2026-11-13
+last_reviewed: 2026-12-03
 ---
 
 # wordsworth docs
@@ -57,6 +57,12 @@ under `openspec/`.
   - [meting 02](explanation/meting-combinaties-02.md) — 654 of 751 documents
     carry PERSON + DATE_TIME + LOCATION together, and what that number does and
     does not say.
+  - [meting 09](explanation/meting-pii-woo-09.md) — precision and recall on
+    29 published Woo excerpts with gold (offsets only in git), per type and
+    layer; the [annotation guidelines](reference/pii-gold-woo.md) behind it.
+    [Meting 07](explanation/meting-overdetectie-07.md) and
+    [08](explanation/meting-overdetectie-08.md) are the same run on the
+    synthetic fixture.
   - [pilot report template](explanation/pilot-report-template.md) — the
     published-dossier pilot's report, with two gate slots only Mark fills.
   - [access identity](how-to/access-identity.md) — logging in as a person, and

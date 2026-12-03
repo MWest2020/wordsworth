@@ -2,6 +2,8 @@
 guard."""
 from __future__ import annotations
 
+import re
+
 from pathlib import Path
 
 from wordsworth.eval.overdetection import (
@@ -124,11 +126,14 @@ def test_main_reports_not_run_when_unreachable(tmp_path, monkeypatch):
     assert "|" not in text
 
 
-def test_doc_file_has_label_table_layout_and_not_run_state():
+def test_doc_file_has_label_table_layout_and_a_run_state():
+    """Either "not run", or the run itself: status run plus the date it ran.
+    Never a table with neither (that would be a baseline nobody measured)."""
     doc = Path(__file__).parent.parent / "docs" / "explanation" / "meting-overdetectie-07.md"
     text = doc.read_text(encoding="utf-8")
     assert LABEL in text
-    assert "not run" in text
+    ran = "status: run" in text and re.search(r"\*\*run\*\*, \d{4}-\d{2}-\d{2}", text)
+    assert "status: not-run" in text or ran
     assert "| type |" in text and "| woord |" in text
     for word in WORDS:
         assert word in text

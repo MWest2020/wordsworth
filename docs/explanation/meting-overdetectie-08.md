@@ -1,6 +1,6 @@
 ---
-status: not-run
-last_reviewed: 2026-11-06
+status: run
+last_reviewed: 2026-12-03
 ---
 
 # Meting 08 — de particle-regel als laag in de overdetectie-basislijn
@@ -25,22 +25,14 @@ python -m wordsworth.eval.overdetection_run gold.jsonl --lists lists \
     --out docs/explanation/meting-overdetectie-08.md
 ```
 
-## Status: **not run**
+## Status: **run**, 2026-12-03
 
-Gemeten op 2026-11-06: in deze build-omgeving was de service niet bereikbaar
-(`httpx.ConnectError: Connection refused` op de health-check). De echte
-uitvoer van het commando hierboven, letterlijk en ongewijzigd:
-
-```
-layers: deterministic,openanonymiser,dutch_particle_name
-
-**what detection would do now on this text**
-
-not run: OpenAnonymiser was unreachable.
-```
-
-Zolang dat zo is, staat hier **"not run"** — nooit een tabel die alleen de
-deterministische en de particle-laag laat zien als was dat de basislijn.
+Op 2026-11-06 kon dit niet draaien: in de build-omgeving was de service niet
+bereikbaar (`httpx.ConnectError: Connection refused`), en dit bestand zei
+daarom "not run". Op 2026-12-03 gedraaid in het cluster, in dezelfde
+eenmalige Job als [meting 07](meting-overdetectie-07.md) (image `sha-d2ea101`,
+OpenAnonymiser v1.3.0 (image-tag van de deployment) via `WORDSWORTH_OPENANONYMISER_URL`, health-check
+`reachable True`, alleen-lezen, Job daarna verwijderd).
 
 ## Wat deze derde laag toevoegt
 
@@ -50,8 +42,9 @@ deterministische en de particle-laag laat zien als was dat de basislijn.
 want geen van die woorden heeft die vorm. Het enige effect op déze basislijn
 is een eventuele extra PERSON-detectie op een naam die al als partikelnaam in
 het fixture-corpus voorkomt (`Janine van Dijk`,
-`tests/fixtures/pii_gold_synthetic.jsonl`) — en die naam heeft al een regel
-onder PERSON in `lists/allow.json`.
+`tests/fixtures/pii_gold_synthetic.jsonl`). (Tot 2026-12-03 stond hier dat die
+naam een allow-regel onder PERSON heeft; die regel bestaat niet, en de run
+bevestigt dat: de recall met lijsten blijft 0.750.)
 
 ## Los daarvan: wat deze laag op de PII-evaluatie doet
 
@@ -75,25 +68,60 @@ eerder geanonimiseerde documenten, en document `1c87f856` uit het pilotrapport
 (wordsworth #284) houdt zijn leesbare naam totdat
 `reanonymise-particle-name-documents` het herverwerkt.
 
-## Formaat: precisie/recall/lekken/fp per type, met en zonder lijsten
 
-| type | precisie zonder | recall zonder | fp zonder | precisie met | recall met | fp met |
-| --- | --- | --- | --- | --- | --- | --- |
-| _(ingevuld door de live run)_ | | | | | | |
+## Uitkomst: per type, zonder en met lijsten
 
-lekken zonder lijsten: _(ingevuld door de live run)_
-lekken met lijsten: _(ingevuld door de live run)_
+Corpus: `tests/fixtures/pii_gold_synthetic.jsonl`, **10 synthetische zinnen,
+20 gouden spans**. Lagen `deterministic,openanonymiser,dutch_particle_name`.
 
-## Formaat: hoe de vijf woorden vandaag getypeerd worden
+> what detection would do now on this text
+
+| type | gold | precisie zonder | recall zonder | fp zonder | precisie met | recall met | fp met |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| BSN | 2 | 0.500 | 1.000 | 2 | 0.500 | 1.000 | 2 |
+| EMAIL | 2 | 1.000 | 1.000 | 0 | 1.000 | 1.000 | 0 |
+| IBAN | 2 | 1.000 | 1.000 | 0 | 1.000 | 1.000 | 0 |
+| LOCATION | 5 | 0.714 | 1.000 | 2 | 0.714 | 1.000 | 2 |
+| ORGANIZATION | 0 | 0.000 | 0.000 | 1 | 0.000 | 0.000 | 1 |
+| PERSON | 8 | 0.600 | 0.750 | 4 | 0.667 | 0.750 | 3 |
+| PHONE_NUMBER | 1 | 1.000 | 1.000 | 0 | 1.000 | 1.000 | 0 |
+
+lekken zonder lijsten: 0
+lekken met lijsten: 0
+
+**Identiek aan meting 07, tot op de laatste telling.** De derde laag verandert
+op dit corpus niets.
+
+## Per laag (zonder lijsten, elke laag los gescoord)
+
+| laag | type | precisie | recall | tp | fp | fn | lekken (laag alleen) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| deterministic | alles | 1.000 | 0.300 | 6 | 0 | 14 | 14 |
+| openanonymiser | alles | 0.625 | 0.750 | 15 | 9 | 5 | 2 |
+| dutch_particle_name | PERSON | 1.000 | 0.125 | 1 | 0 | 7 | |
+| dutch_particle_name | alles | 1.000 | 0.050 | 1 | 0 | 19 | 19 |
+
+De particle-laag vindt precies één naam (`Janine van Dijk`, de enige
+partikelnaam met een gazetteer-voornaam in het fixture-corpus), en die vindt
+OpenAnonymiser al met exact dezelfde grenzen. Daarom is de gecombineerde tabel
+gelijk aan die van meting 07: de laag voegt hier geen span toe en neemt er geen
+weg. Wat hij op echte documenten doet staat in
+[meting 09](meting-pii-woo-09.md).
+
+## Hoe de vijf woorden vandaag getypeerd worden
 
 | woord | telling per type |
 | --- | --- |
-| statushouders | _(ingevuld door de live run)_ |
-| bewoners | _(ingevuld door de live run)_ |
-| woningcorporaties | _(ingevuld door de live run)_ |
-| juni | _(ingevuld door de live run)_ |
-| wereldvluchtelingendag | _(ingevuld door de live run)_ |
+| statushouders | geen detectie |
+| bewoners | PERSON=1 |
+| woningcorporaties | ORGANIZATION=1 |
+| juni | DATE_TIME=1 |
+| wereldvluchtelingendag | geen detectie |
+
+Gelijk aan meting 07, zoals voorspeld: geen van de vijf woorden heeft de vorm
+`<voornaam> <partikel> <achternaam>`.
 
 ## Datum
 
-2026-11-06, build-omgeving zonder bereikbare OpenAnonymiser-service.
+2026-12-03, in het cluster. Tien zinnen: een rookproef van de meetketen, geen
+kwaliteitsuitspraak.
