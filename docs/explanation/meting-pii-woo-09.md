@@ -15,7 +15,7 @@ zegt"), en [meting 07](meting-overdetectie-07.md) en
 
 Dezelfde eenmalige cluster-Job als 07 en 08 (`ww-meting-09`, namespace
 `wordsworth`, image `sha-d2ea101` = `src/` en `lists/` van `main`,
-OpenAnonymiser v1.3.0 via `WORDSWORTH_OPENANONYMISER_URL`, health-check
+OpenAnonymiser v1.3.0 (image-tag van de deployment) via `WORDSWORTH_OPENANONYMISER_URL`, health-check
 `reachable True`). Alleen de service gelezen; geen database, geen secrets,
 geen productie-workload aangeraakt; Job en ConfigMap daarna verwijderd.
 
@@ -54,7 +54,7 @@ publieke PDF's (zie [`pii-gold-woo.md`](../reference/pii-gold-woo.md)).
 gekozen documenten (seed 9: w01 w05 w06 w09 w12 w15 w20 w22, 135 spans) met
 dezelfde richtlijnen, zonder de eerste annotatie te zien. Overeenstemming
 **vóór** arbitrage: exact (zelfde start, eind en type) **F1 0,948** (128 van 135);
-op overlap met hetzelfde type **0,993**. Alle zeven verschillen waren grenzen
+op overlap met hetzelfde type **0,989** (tweezijdig). Alle zeven verschillen waren grenzen
 of randgevallen (`De Veluwe` of `Veluwe`, een weekdag voor de datum, één
 datumbereik of twee, `Facebook` als organisatie, een afgekapte bedrijfsnaam),
 geen enkel verschil over de vraag of er een persoonsgegeven stond. Twee
@@ -121,7 +121,10 @@ ADDRESS, IBAN en POSTCODE veranderen niet. Lekken: 89 zonder, 75 met lijsten.
 
 - **deterministic**: EMAIL P 0,97 R 0,92; POSTCODE P 1,00 R 0,53; IBAN 1 van 6.
   Alle 14 gemiste postcodes staan achter `Postbus`: dat is de bedoelde
-  uitzondering. Postcodes die géén postbus zijn: **16 van 16**. De drie
+  uitzondering. Postcodes die géén postbus zijn: **15 van 15**. De zestiende
+  vondst staat achter een door OCR verminkte postbusregel (`Postbus gogo`):
+  daar herkent de uitzondering de postbus niet meer, en wordt een
+  postbus-postcode toch vervangen. De drie
   gemiste e-mailadressen zijn door OCR met een spatie gebroken. Gemiste IBANs:
   vier keer OCR (`O` voor `0`, `o` in `BNGHo`), en één keer **een IBAN met
   spaties** (`NL.. ABNA 0480 ....`), de gewone drukvorm. Die laatste mist de
@@ -142,9 +145,10 @@ pseudonymizer over), zonder overlap met enige gouden span:
   personen` (5), `bestuurders`, `burgemeester`, `wethouder`,
   `vragensteller`. Vooral de vaste privacyalinea van elke besluitbrief.
 - **ORGANIZATION, 202**: `wij` (45), `Provincieloket` (18), `provincie` (10),
-  `Woo` (10), `provinciale systemen` (8), `Wet open overheid (Woo)` (9 in
-  varianten), `college van burgemeester en wethouders`.
-- **LOCATION, 70**: soortnamen voor plekken: `bouwwerk`, `festivalterrein`,
+  `Woo` (10), `provinciale systemen` (8), `Wet open overheid (Woo)` (11 in
+  varianten over regelafbrekingen), `college van burgemeester en wethouders`
+  (die laatste is een gold-fout, zie hieronder).
+- **LOCATION, 71**: soortnamen voor plekken: `bouwwerk`, `festivalterrein`,
   `evenemententerrein`, `kantoor`, `magazijn`, `projectgebied`.
 
 De lijsten halen 182 PERSON-vals-positieven weg (374 → 192) en kosten geen
@@ -155,11 +159,14 @@ Webadressen zijn bewust geen gold (zie de richtlijnen).
 ## Wat er overblijft aan lekken van het type persoonsgegeven
 
 Na lijsten en correctie: **PERSON 0, EMAIL 0**. Wel: PHONE_NUMBER 6 (het
-provincienummer en het gemeentenummer `14024`, in letterhoofden), IBAN 3 (de
-rekening van de provincie, door OCR verminkt), ADDRESS 18 (11 postbussen,
-`Markt 11` van het provinciehuis, en twee bedrijfsadressen) en POSTCODE 14
-(allemaal postbussen). Geen gegeven van een privépersoon. Het mobiele nummer
-en het e-mailadres van een eenmanszaak (w08) zijn gevonden.
+provincienummer, vier keer; het gemeentenummer `14024`; het algemene nummer
+van gemeente Nijmegen), IBAN 3 (de rekening van de provincie, door OCR
+verminkt), ADDRESS 18 (13 postbussen, 3 keer `Markt 11` van het provinciehuis,
+en twee adressen van geadresseerden: een onderzoeksbureau en een krant) en
+POSTCODE 14 (allemaal postbussen). Of dat onderzoeksbureau een eenmanszaak is,
+is vanaf hier niet na te gaan; is het dat, dan is zijn straat en huisnummer
+wél een persoonsgegeven, net als het mobiele nummer en het e-mailadres van de
+eenmanszaak in w08. Die laatste twee zijn gevonden.
 
 ## Wat dit wel en niet zegt
 
@@ -179,5 +186,29 @@ en het e-mailadres van een eenmanszaak (w08) zijn gevonden.
   moeten. Lees de lage precisie daar als "wat de service extra raakt", en de
   lage recall als "wat hij niet als dat type ziet".
 - **Span-niveau is streng.** De token-recall (0,75 overall, gecorrigeerd)
-  laat zien hoeveel er half geraakt wordt: `Postbus 9090, 6800 GX Arnhem`
-  als één LOCATION telt nul exacte treffers.
+  laat zien hoeveel er half geraakt wordt: `Markt 11 6811 CG Arnhem` als één
+  LOCATION telt nul exacte treffers.
+
+## Bekende fouten in de gold (review, na de run)
+
+De onafhankelijke review las 18 van de 29 documenten (381 spans) volledig na
+en vond geen fout in PERSON, EMAIL, PHONE_NUMBER, IBAN, POSTCODE of DATE_TIME.
+Wel, en de gold blijft bewust zoals hij gedraaid is, zodat elk getal hierboven
+naar dit bestand terug te leiden is:
+
+- w03: een straat met huisnummer over een regelafbreking is niet als ADDRESS
+  gelabeld (hetzelfde adres staat verderop wel). Het telt daardoor hierboven
+  als een LOCATION-vals-positief in plaats van een treffer.
+- w03: `college van burgemeester en wethouders` (2 keer) niet als
+  ORGANIZATION gelabeld, terwijl `Gedeputeerde Staten` dat wel is. De
+  richtlijn noemt het nu expliciet.
+- w18: `Markt 681 CG` is een OCR-samenvoeging van adres en postcode, als één
+  ADDRESS gelabeld.
+- Twijfel: `Provincie Gelderland` in het veld "Locatie" (w10) als
+  ORGANIZATION; `Beun ngen` (OCR voor Beuningen) in een kopregel niet
+  gelabeld.
+
+Geschatte foutkans op de gelezen documenten: ADDRESS ~3%, ORGANIZATION ~2%,
+de PII-typen 0. De oorzaak van de eerste twee is dezelfde: het labelscript
+matcht oppervlaktes, en een naam die over een regelafbreking loopt moet apart
+worden opgegeven. Dat staat nu in de richtlijnen.

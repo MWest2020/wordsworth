@@ -31,7 +31,7 @@ Op 2026-11-06 kon dit niet draaien: in de build-omgeving was de service niet
 bereikbaar (`httpx.ConnectError: Connection refused`), en dit bestand zei
 daarom "not run". Op 2026-12-03 gedraaid in het cluster, in dezelfde
 eenmalige Job als [meting 07](meting-overdetectie-07.md) (image `sha-d2ea101`,
-OpenAnonymiser v1.3.0 via `WORDSWORTH_OPENANONYMISER_URL`, health-check
+OpenAnonymiser v1.3.0 (image-tag van de deployment) via `WORDSWORTH_OPENANONYMISER_URL`, health-check
 `reachable True`, alleen-lezen, Job daarna verwijderd).
 
 ## Wat deze derde laag toevoegt
@@ -42,8 +42,9 @@ OpenAnonymiser v1.3.0 via `WORDSWORTH_OPENANONYMISER_URL`, health-check
 want geen van die woorden heeft die vorm. Het enige effect op déze basislijn
 is een eventuele extra PERSON-detectie op een naam die al als partikelnaam in
 het fixture-corpus voorkomt (`Janine van Dijk`,
-`tests/fixtures/pii_gold_synthetic.jsonl`) — en die naam heeft al een regel
-onder PERSON in `lists/allow.json`.
+`tests/fixtures/pii_gold_synthetic.jsonl`). (Tot 2026-12-03 stond hier dat die
+naam een allow-regel onder PERSON heeft; die regel bestaat niet, en de run
+bevestigt dat: de recall met lijsten blijft 0.750.)
 
 ## Los daarvan: wat deze laag op de PII-evaluatie doet
 

@@ -58,7 +58,7 @@ punctuation, titles (`de heer`, `mevrouw`) and roles.
   surname alone, `Drenth, Peter` as one span.
 - **ORGANIZATION**: named organisations: companies, foundations,
   associations, banks, media, government bodies (`Gedeputeerde Staten`, `GS`,
-  `BIJ12`), abbreviations that name one (`ODRN`, `NVWA`), and named
+  `college van burgemeester en wethouders`, `BIJ12`), abbreviations that name one (`ODRN`, `NVWA`), and named
   committees (`Commissie rechtsbescherming`). `gemeente` or `provincie` directly
   before the place name belongs to the span (`provincie Gelderland`,
   `gemeente Renkum`, also across a line break). Not: internal units, teams or
@@ -108,5 +108,7 @@ Spans were not typed by hand. Each excerpt got a list of `TYPE|surface`
 lines; a script marks every word-bounded occurrence of the surface (longest
 first, never over a span already taken), and `TYPE|surface@@context` limits it
 to the occurrence inside a unique context string. A surface that matches
-nothing is an error, not a skipped line. The second annotator used the same
+nothing is an error, not a skipped line. A name that runs over a line break
+is a different surface (`TYPE|Nico\nBovenweg 44`) and must be listed on its
+own: the review of meting 09 found the two misses it had were exactly that. The second annotator used the same
 format and the same script, so agreement compares spans, not typing habits.

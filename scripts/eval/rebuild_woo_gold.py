@@ -71,14 +71,15 @@ def fetch_pdf(prov: dict, cache: Path | None) -> bytes:
     either way only when they match provenance."""
     path = cache / prov["bestand"] if cache else None
     if path is not None and path.exists():
-        data = path.read_bytes()
+        data, origin = path.read_bytes(), f"cached copy {path}"
     else:
         time.sleep(PAUZE)
-        data = _download(prov["bron"])
-        if path is not None:
-            path.write_bytes(data)
+        data, origin = _download(prov["bron"]), prov["bron"]
     if sha256(data) != prov["sha256"]:
-        raise GoldMismatch(f"{prov['bestand']}: PDF sha256 differs from provenance")
+        raise GoldMismatch(f"{prov['bestand']}: PDF sha256 differs from provenance "
+                           f"({origin})")
+    if path is not None and not path.exists():
+        path.write_bytes(data)          # only verified bytes reach the cache
     return data
 
 
@@ -89,7 +90,11 @@ def _jsonl(path: Path) -> list[dict]:
 
 def rebuild(offsets: list[dict], herkomst: list[dict], extract, fetch) -> list[dict]:
     """Pure core: `extract(pdf_bytes) -> text`, `fetch(prov) -> pdf_bytes`."""
-    by_file = {p["bestand"]: p for p in herkomst}
+    by_file: dict[str, dict] = {}
+    for p in herkomst:
+        if p["bestand"] in by_file:
+            raise GoldMismatch(f"{p['bestand']}: listed twice in provenance")
+        by_file[p["bestand"]] = p
     out = []
     for record in offsets:
         prov = by_file.get(record["file"])

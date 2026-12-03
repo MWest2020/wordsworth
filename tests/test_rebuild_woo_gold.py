@@ -111,3 +111,10 @@ def test_every_provenance_line_says_where_and_when():
         assert p["besluit"].startswith("https://open.gelderland.nl/")
         assert len(p["sha256"]) == 64 and p["opgehaald"].endswith("Z")
         assert p["openbaar"]
+
+
+def test_a_file_listed_twice_in_provenance_is_refused():
+    prov = [{"bestand": "a.pdf", "bron": "u1", "sha256": "x"},
+            {"bestand": "a.pdf", "bron": "u2", "sha256": "y"}]
+    with pytest.raises(GoldMismatch, match="twice"):
+        rebuild([], prov, extract=lambda b: "", fetch=lambda p: b"")

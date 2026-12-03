@@ -23,7 +23,7 @@ Gedraaid in het cluster, waar OpenAnonymiser bereikbaar is: een eenmalige Job
 `ghcr.io/mwest2020/wordsworth@sha256:6246200c…` (`sha-d2ea101`, dezelfde
 `src/` en `lists/` als `main` op die dag), `WORDSWORTH_OPENANONYMISER_URL` =
 `http://openanonymiser.openanonymiser.svc.cluster.local:8080`
-(openanonymiser-light v1.3.0). Alleen de service gelezen: geen database, geen
+(openanonymiser-light v1.3.0, volgens de image-tag van de deployment). Alleen de service gelezen: geen database, geen
 secrets, niets geïngest; de Job en zijn ConfigMap zijn na afloop verwijderd.
 De health-check gaf `reachable True`.
 
@@ -51,7 +51,7 @@ start, eind en type).
 | ORGANIZATION | 0 | 0.000 | 0.000 | 1 | 0.000 | 0.000 | 1 |
 | PERSON | 8 | 0.600 | 0.750 | 4 | 0.667 | 0.750 | 3 |
 | PHONE_NUMBER | 1 | 1.000 | 1.000 | 0 | 1.000 | 1.000 | 0 |
-| **alles** | 20 | 0.667 | 0.900 | 9 | | 0.900 | 8 |
+| **alles** | 20 | 0.667 | 0.900 | 9 | 0.692 | 0.900 | 8 |
 
 lekken zonder lijsten: 0
 lekken met lijsten: 0
@@ -68,6 +68,7 @@ lijsten halen één PERSON-vals-positief weg en kosten geen recall.
 | deterministic | alles | 1.000 | 0.300 | 6 | 0 | 14 |
 | openanonymiser | BSN | 0.333 | 0.500 | 1 | 2 | 1 |
 | openanonymiser | EMAIL | 1.000 | 1.000 | 2 | 0 | 0 |
+| openanonymiser | IBAN | — | 0.000 | 0 | 0 | 2 |
 | openanonymiser | LOCATION | 0.714 | 1.000 | 5 | 2 | 0 |
 | openanonymiser | ORGANIZATION | 0.000 | — | 0 | 1 | 0 |
 | openanonymiser | PERSON | 0.600 | 0.750 | 6 | 4 | 2 |
@@ -104,5 +105,5 @@ daarvoor bestaat al een allow-regel onder PERSON. `woningcorporaties`
 - **De vijf woorden staan in eigen zinnen**, niet in de documenten waar de
   klacht vandaan kwam. Context verandert wat GLiNER doet; "geen detectie" hier
   is geen bewijs dat het woord in een echt document blijft staan.
-- LOCATION, ORGANIZATION en DATE_TIME hebben in dit corpus (bijna) geen gouden
+- ORGANIZATION en DATE_TIME hebben in dit corpus geen gouden
   spans, dus de absolute precisie van die typen zegt weinig.
