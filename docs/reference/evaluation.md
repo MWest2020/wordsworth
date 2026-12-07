@@ -1,6 +1,6 @@
 ---
 status: draft
-last_reviewed: 2026-12-03
+last_reviewed: 2026-12-07
 ---
 
 # Evaluation run
@@ -76,7 +76,8 @@ python -m wordsworth.eval.pii_run gold.jsonl [--layers deterministic,openanonymi
 - **Offsets from the service** are relative to the text without its leading
   whitespace (#605), so on a text or chunk that starts with whitespace the
   `openanonymiser` layer scores lower than it detects. Meting 09 reports both
-  numbers.
+  numbers. Decided on 7 Dec 2026 (the default of #605): handled on the
+  evaluation side only; the driver is unchanged.
 
 ### The `dutch_particle_name` layer (particle-names-measured)
 
