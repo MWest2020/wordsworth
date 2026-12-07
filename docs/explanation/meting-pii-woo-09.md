@@ -1,6 +1,6 @@
 ---
 status: run
-last_reviewed: 2026-12-03
+last_reviewed: 2026-12-07
 ---
 
 # Meting 09 — PII-detectie op 29 gepubliceerde Woo-documenten, met gold
@@ -212,3 +212,26 @@ Geschatte foutkans op de gelezen documenten: ADDRESS ~3%, ORGANIZATION ~2%,
 de PII-typen 0. De oorzaak van de eerste twee is dezelfde: het labelscript
 matcht oppervlaktes, en een naam die over een regelafbreking loopt moet apart
 worden opgegeven. Dat staat nu in de richtlijnen.
+
+## Besluiten na deze meting (7 december 2026)
+
+Mark kreeg op 3 december vier vragen bij deze cijfers, elk met een standaard.
+Op 7 december, de afgesproken startdag, was er geen ander antwoord, dus de
+standaarden gelden:
+
+1. **De offsetverschuiving (#605) wordt alleen aan de evaluatiekant
+   opgevangen.** De driver blijft zoals hij is; metingen melden beide getallen
+   (gemeten en gecorrigeerd), zoals hierboven. Er lekt niets in de pijplijn
+   (vervangen op waarde, lijsten op waarde). Wie later offsets gaat gebruiken
+   (redactie op span, markeren) bouwt eerst de controle `text[start:end] ==
+   e.text` uit #605 in.
+2. **Geen nieuwe allow-regels.** De overdetectie van functiewoorden en
+   soortnamen (`ambtenaren`, `wij`, `bouwwerk`, …) leidt niet tot extra regels in
+   `allow.json`; de lijsten blijven zoals ze in deze meting draaiden. Een
+   allow-regel is de enige wijziging die stil tot minder pseudonimisering
+   leidt ([detection-lists](../how-to/detection-lists.md)).
+3. **IBAN blijft ongewijzigd.** De deterministische regex vangt de IBAN met
+   spaties en de door OCR verminkte IBANs niet; dat blijft zo.
+4. **Geen ongeredigeerde stukken.** We vragen of verzamelen geen ongeredigeerde
+   documenten om recall te meten op wat een uitgever weglakte. Die recall
+   blijft onbekend (zie "Wat dit wel en niet zegt").
