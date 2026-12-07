@@ -99,6 +99,7 @@ claims:
 
   - id: api-live
     scene: werkt
+    requires: [hybrid-search]
     cmd: "tools/film/check_api_console.sh api"
     pytest: [tests/test_api.py::test_search_endpoint_returns_ranked_hits,
              tests/test_api.py::test_hybrid_endpoint_returns_ranked_hits,

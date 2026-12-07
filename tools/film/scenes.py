@@ -59,7 +59,7 @@ SCENES = [
     ]},
     {"key": "demo", "title": "De publieke demo (verzonnen gegevens)", "demo": True, "body": []},
     {"key": "werkt", "title": "De API en de console, vandaag nagelopen", "body": [
-        (None, '<div class="ix">'),
+        (None, '<div class="ix two">'),
         ("api-live", '<div class="ix-index" data-at="api-live"><div class="ix-h">API</div>'
                      '<div class="ix-row">/search · met sleutel → treffers op woorden</div>'
                      '<div class="ix-row" data-at="api-live" data-dt="0.8">/hybrid · met sleutel → treffers op betekenis</div>'

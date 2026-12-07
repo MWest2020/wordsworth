@@ -73,10 +73,12 @@ drop.
     that `/health` answers. It prints counts and yes/no only.
   - `check_api_console.sh api|console` asks the installation from two sides. From
     outside, without a key: `/health` answers, the API refuses (401) and a browser is
-    sent to the sign-in page. Inside the api pod, as a configured caller: `/search`
-    and `/hybrid` return hits over the pilot dossier (the API), or the console's login
-    form, document list and search page answer (the console). It prints status codes
-    and counts only, never a key or text.
+    sent to the sign-in page, also on a console page. Inside the api pod, as a
+    configured caller: `/search` and `/hybrid` return hits over the pilot dossier (the
+    API); or the login form answers and sets its cookie, a browser without it is sent
+    to the form, and the document list, a document page with its tokens marked and
+    the search page answer (the console). It prints status codes and counts only,
+    never a key, a cookie or text.
 
 The build tools come from `uv run --with` with pinned versions: piper-tts, Playwright
 and imageio-ffmpeg. Set `FILM_CHROME` to use a Chromium other than the one Playwright
