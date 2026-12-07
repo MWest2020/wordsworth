@@ -82,6 +82,7 @@ h1{position:absolute;left:120px;top:170px;font-size:68px;font-weight:700;line-he
 .contact{margin-top:48px;font-size:56px;font-weight:700;color:#13213c}
 /* 03b */
 .ix{display:grid;grid-template-columns:1.15fr 1fr 1.1fr;gap:36px;align-items:start}
+.ix.two{grid-template-columns:1fr 1fr}
 .ix-col{display:flex;flex-direction:column;gap:16px}
 .ix-search{border:3px solid #13213c;border-radius:10px;padding:16px 24px;font-size:30px}
 .ix-arrow{font-size:40px;color:#b5891e;text-align:center;line-height:1}

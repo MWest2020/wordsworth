@@ -97,6 +97,29 @@ claims:
       - "Per afdeling zie je alleen de typen waarvoor je een sleutel hebt."
       - "Elke onthulling komt in het auditspoor."
 
+  - id: api-live
+    scene: werkt
+    requires: [hybrid-search]
+    cmd: "tools/film/check_api_console.sh api"
+    pytest: [tests/test_api.py::test_search_endpoint_returns_ranked_hits,
+             tests/test_api.py::test_hybrid_endpoint_returns_ranked_hits,
+             tests/test_e2e.py::test_end_to_end_three_terminal_states,
+             tests/test_console.py::test_an_api_client_still_gets_the_api_error]
+    sentences:
+      - "De API werkt op de echte installatie: vandaag gaf een zoekvraag in de pilot treffers, op woorden én op betekenis."
+      - "Zonder sleutel weigert hij, ook van buitenaf."
+  - id: console-live
+    scene: werkt
+    cmd: "tools/film/check_api_console.sh console"
+    pytest: [tests/test_console.py::test_logging_in_sets_an_httponly_cookie_and_the_list_renders,
+             tests/test_console.py::test_a_document_page_shows_the_artefact_and_marks_its_tokens,
+             tests/test_console.py::test_a_browser_refused_on_any_path_lands_on_the_login_page,
+             tests/test_console.py::test_a_verified_assertion_on_login_redirects_to_the_console,
+             tests/test_console_search_passage.py::test_the_closest_passage_is_shown_as_it_stands_in_the_stored_text]
+    sentences:
+      - "De console werkt ook: na het inloggen zoek je en lees je documenten, met codes op de plaats van de waarden."
+      - "Wie niet inlogt, komt niet verder dan het inlogscherm."
+
   - id: roles
     scene: delen
     pytest: [tests/test_roles.py::test_a_role_supplies_the_types,

@@ -58,6 +58,19 @@ SCENES = [
         (None, '</div>'),
     ]},
     {"key": "demo", "title": "De publieke demo (verzonnen gegevens)", "demo": True, "body": []},
+    {"key": "werkt", "title": "De API en de console, vandaag nagelopen", "body": [
+        (None, '<div class="ix two">'),
+        ("api-live", '<div class="ix-index" data-at="api-live"><div class="ix-h">API</div>'
+                     '<div class="ix-row">/search · met sleutel → treffers op woorden</div>'
+                     '<div class="ix-row" data-at="api-live" data-dt="0.8">/hybrid · met sleutel → treffers op betekenis</div>'
+                     '<div class="ix-no" data-at="api-live" data-dt="2.5">✕ zonder sleutel: geweigerd</div></div>'),
+        ("console-live", '<div class="ix-doc" data-at="console-live"><div class="ix-h">Console</div>'
+                         '<div class="ix-row">inloggen → zoeken → document met '
+                         '<span class="tok">[PERSOON 7c2a]</span></div>'
+                         '<div class="ix-key" data-at="console-live" data-dt="2.0">zonder inloggen: alleen het inlogscherm</div>'
+                         '<div class="note">Voorbeeld met verzonnen gegevens.</div></div>'),
+        (None, '</div>'),
+    ]},
     {"key": "delen", "title": "Gelaagd delen", "body": [
         (None, '<div class="share">'),
         ("roles", '<div class="roles"><div class="role" data-at="roles"><b>Juridisch</b><span>namen · adressen · data</span></div>'
