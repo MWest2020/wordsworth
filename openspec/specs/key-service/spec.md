@@ -448,8 +448,9 @@ without a cache, so every replica sees a change without a restart. A command
 SHALL turn the state on, turn it off and report it. Entering and leaving SHALL
 be recorded with the actor and without any value, and only when the state
 changes. A shared check SHALL refuse with a retryable error that names
-maintenance while the state is on. This requirement does not yet pause any
-write; the writers that use the check are specified by later changes.
+maintenance while the state is on. This requirement pauses no write by
+itself; the writers that use the check are specified in the requirements
+that follow.
 
 #### Scenario: Off by default
 
