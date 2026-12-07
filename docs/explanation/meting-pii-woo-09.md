@@ -216,7 +216,8 @@ worden opgegeven. Dat staat nu in de richtlijnen.
 ## Besluiten na deze meting (7 december 2026)
 
 Mark kreeg op 3 december vier vragen bij deze cijfers, elk met een standaard.
-Tot en met 7 december kwam er geen ander antwoord, dus de standaarden gelden:
+Op 7 december, de afgesproken startdag, was er geen ander antwoord, dus de
+standaarden gelden:
 
 1. **De offsetverschuiving (#605) wordt alleen aan de evaluatiekant
    opgevangen.** De driver blijft zoals hij is; metingen melden beide getallen
@@ -224,8 +225,8 @@ Tot en met 7 december kwam er geen ander antwoord, dus de standaarden gelden:
    (vervangen op waarde, lijsten op waarde). Wie later offsets gaat gebruiken
    (redactie op span, markeren) bouwt eerst de controle `text[start:end] ==
    e.text` uit #605 in.
-2. **Geen nieuwe allow-regels.** De overdetectie van functiewoorden
-   (`ambtenaren`, `wij`, `bouwwerk`, …) leidt niet tot extra regels in
+2. **Geen nieuwe allow-regels.** De overdetectie van functiewoorden en
+   soortnamen (`ambtenaren`, `wij`, `bouwwerk`, …) leidt niet tot extra regels in
    `allow.json`; de lijsten blijven zoals ze in deze meting draaiden. Een
    allow-regel is de enige wijziging die stil tot minder pseudonimisering
    leidt ([detection-lists](../how-to/detection-lists.md)).
