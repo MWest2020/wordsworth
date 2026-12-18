@@ -132,6 +132,14 @@ itself, never a row's value, token or key.
    `document_tokens`. A gap here is a gap in wordsworth's own registry; the
    runbook says to run `wordsworth-backfill-pseudonyms` and rehearse again.
 
+Working assumption: a check 4 failure during a `rehearse` may be a concurrent
+reseal, not a broken copy. The originals sit in the object store, outside the
+`REPEATABLE READ` snapshot, so a reseal landing between the snapshot and the
+read of the object makes the sealed bytes differ from what the snapshot's key
+opens. Maintenance mode excludes this for `copy`; `rehearse` runs without it.
+The runbook therefore says: re-run the rehearsal before acting on a check 4
+failure. This is an assumption, not a measured cause.
+
 Rejected: sampling (the one broken key is the one a sample misses); comparing
 ciphertexts only (it would not prove the service can unwrap); holding both
 plaintexts for an original (a digest per side is enough to compare).
@@ -149,10 +157,17 @@ Instead a successful `copy` writes one event on each side, action
 `cutover_copied`, actor from `--actor`:
 
 - service (`keyservice.lifecycle.append_lifecycle`): payload = the counts per
-  table, and wordsworth's key-lifecycle head (`seq`, `hash`) and audit-chain
-  head (`seq`, `hash`) at the snapshot;
+  table, and wordsworth's key-lifecycle head as `lifecycle_head_seq` and
+  `lifecycle_head_hash`, and its audit-chain head as `audit_head_seq` and
+  `audit_head_hash`, at the snapshot;
 - wordsworth (`key_audit_pg.append`): payload = the same counts and the
-  service event's `seq` and `hash`.
+  service event's position as `service_event_seq` and `service_event_hash`.
+
+No payload field is named `seq` or `hash`: `key_audit_pg._ENVELOPE` holds
+`seq`, `ts`, `stage`, `action`, `actor`, `prev_hash` and `hash`, and
+`verify_chain` strips those names from a row to rebuild the payload. A payload
+field with an envelope name would collide with the envelope when the range is
+exported and verified, so each head gets its own distinct name.
 
 The drop's 7-day window is measured from wordsworth's `cutover_copied` event,
 the latest one (`key-service-cutover-drop` reads its own database). The action
@@ -188,7 +203,10 @@ lines and the reviewer blocked on the cap, so they are split by concern, not
 kept in one file:
 
 - `tests/test_cutover_copy_copy.py`: `copy`, `rehearse` and `verify` on a clean
-  seed, the service rows, the window record on both sides and both chains.
+  seed, the service rows, the window record on both sides and both chains,
+  and an export and verification of a range holding the `cutover_copied` event
+  (`key_audit_export`), which fails if a payload field collides with the
+  envelope.
 - `tests/test_cutover_copy_failure.py`: the refusals (maintenance off, target
   not empty, same database, missing setting) and a failed check (exit 1,
   service tables empty, wordsworth unchanged).

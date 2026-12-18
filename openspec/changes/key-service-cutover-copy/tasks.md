@@ -48,6 +48,13 @@ run containers, and check that none of the tests named here skipped.
         event on each side with the payloads of `design.md`, and
         `key_audit_pg.verify_chain` and `keyservice.lifecycle.verify_lifecycle_chain`
         both pass;
+      - the window event payloads use the field names of `design.md`
+        (`lifecycle_head_seq`, `lifecycle_head_hash`, `audit_head_seq`,
+        `audit_head_hash` on the service side; `service_event_seq`,
+        `service_event_hash` on wordsworth's), none named like a
+        `key_audit_pg._ENVELOPE` field;
+      - a range containing the `cutover_copied` event, exported with
+        `key_audit_export` and verified, passes;
       - `verify` after a `copy` exits 0 and writes nothing; after a row is
         changed it exits 1;
       - the service side pointed at wordsworth's database exits 2.
@@ -78,7 +85,9 @@ run containers, and check that none of the tests named here skipped.
       (rehearse first; backfill the registry if check 6 fails; `copy` only
       inside the maintenance window of the cutover, once
       `key-service-cutover-operations` is in the deployed image; the residual
-      of a shell holding both credentials; recreating the service database for
+      of a shell holding both credentials; a line that a check 4 failure
+      during a rehearsal may be a concurrent reseal, so re-run before acting
+      on it; recreating the service database for
       a second copy), and the two references to `key-service-cutover-switch`
       updated to the three changes.
 - [ ] `docs/reference/lock-order.md`: the copy's locks (wordsworth 4772 for
