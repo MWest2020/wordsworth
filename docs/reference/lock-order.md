@@ -1,6 +1,6 @@
 ---
 status: current
-last_reviewed: 2026-11-28
+last_reviewed: 2026-12-18
 ---
 
 # Lock order
@@ -151,6 +151,15 @@ docstring value of 4772: that number belongs to wordsworth's own
 key-lifecycle stream (`key_audit_pg.py`), in wordsworth's database, and was
 a placeholder in the skeleton build. `key-service-delete`, the first writer
 of the service's own key-lifecycle chain, corrects the docstring.
+
+`key-service-cutover-copy`'s command holds both databases in one process,
+never one transaction: it takes row 1 (4781) on the service's side first,
+for the whole copy and its verification, and row 5 (4783) only for the
+window event, once every check has passed. On wordsworth's side it takes
+4772 (`key_audit_pg.append`) once, in a second, short transaction, for its
+own twin of that event — never together with the service's locks, and
+never together with wordsworth's own document chain lock (4771), the same
+rule as every other wordsworth writer on this page.
 
 ## Testing a lock order
 

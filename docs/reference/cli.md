@@ -1,6 +1,6 @@
 ---
 status: draft
-last_reviewed: 2026-11-15
+last_reviewed: 2026-12-18
 ---
 
 # CLI reference — `wordsworth`
@@ -405,6 +405,59 @@ printed line says so with `"wrote": false`:
 
 A usage error (for example `on` without `--actor`) exits 2 and writes
 nothing.
+
+## `wordsworth-cutover-copy`
+
+Copies wordsworth's key state into the key service's database and verifies
+the copy (`key-service-cutover-copy`); the one place wordsworth's database
+and the service's meet. Nothing switches — `WORDSWORTH_KEY_OPERATIONS=service`
+still refuses to start until `key-service-cutover-operations` wires a
+caller.
+
+```bash
+wordsworth-cutover-copy copy --actor <who>
+wordsworth-cutover-copy rehearse --actor <who>
+wordsworth-cutover-copy verify
+```
+
+Settings read: `WORDSWORTH_DATABASE_URL` and wordsworth's own
+`WORDSWORTH_OPENBAO_*`/`WORDSWORTH_TRANSIT_KEK` (the wordsworth side);
+`KEYSERVICE_DATABASE_URL`, `KEYSERVICE_OPENBAO_URL`, `KEYSERVICE_OPENBAO_TOKEN`
+and `KEYSERVICE_TRANSIT_KEK` (the service side, checked by the service's own
+`check_refuse_to_start`/`check_openbao_refuse_to_start` before anything
+opens).
+
+`copy --actor <who>` refuses (exit 2, nothing written) unless maintenance
+mode is on and the five copied tables in the service's database
+(`known_documents`, `document_tokens`, `key_vault`, `pii_mappings`,
+`document_keys`) are empty. It copies the table map, runs the six checks
+([key-service.md](../how-to/key-service.md#copying-wordsworths-key-state)),
+and — only once every check passes — appends a `cutover_copied` event to
+each side's own key-lifecycle stream before committing.
+
+`rehearse --actor <who>` runs the same copy and the same checks, always
+rolled back; it needs no maintenance mode, so it can run against production
+data before the real cutover.
+
+`verify` re-runs the six checks against a copy that already exists,
+read-only on both sides.
+
+Exit 0: every check passed (and `copy` committed). Exit 1: a check failed,
+or the final commit failed — nothing is committed on the service side
+unless the printed report says otherwise. Exit 2: refused before copying
+anything — a setting missing, the service pointed at wordsworth's own
+database, maintenance off, or a non-empty target.
+
+One JSON object on stdout every time — mode, per-check `checked`/`failed`,
+`unsealed_key_rows`, the tables copied with counts, and `committed`. Never
+a value, token or key:
+
+```json
+{"mode": "copy", "committed": true,
+ "checks": {"counts": {"checked": 5, "failed": 0}, "vault": {"checked": 2, "failed": 0}},
+ "failed_checks": [], "unsealed_key_rows": 1,
+ "tables": {"known_documents": 3, "key_vault": 2}}
+```
 
 ## `wordsworth-release-deleted-keys`
 

@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: MIT
 """Maintenance mode: state and the shared check (key-service-cutover-maintenance).
 
-The switch's migration (`key-service-cutover-switch`) copies key state into
-the key service and verifies the copy. Any write of that state during the
-copy makes the copy inconsistent, so there is a mode that pauses those writes
-while reads stay up. This module builds the state and the shared check; the
+The copy (`key-service-cutover-copy`) copies key state into the key service
+and verifies the copy. Any write of that state during the copy makes the
+copy inconsistent, so there is a mode that pauses those writes while reads
+stay up. This module builds the state and the shared check; the
 HTTP gate (`wordsworth.read_gate_maintenance`) calls `refuse_if_on` and maps
 `MaintenanceOn` to a 503 with `Retry-After: 60`.
 The command-line writers (`reprocess.py`, `backfill_pseudonyms.py`,

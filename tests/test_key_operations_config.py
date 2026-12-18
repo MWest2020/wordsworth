@@ -22,7 +22,7 @@ def test_inprocess_passes_startup(monkeypatch):
 
 def test_service_refuses_and_names_the_switch(monkeypatch):
     monkeypatch.setenv("WORDSWORTH_KEY_OPERATIONS", "service")
-    with pytest.raises(KeyOperationsConfigError, match="key-service-cutover-switch"):
+    with pytest.raises(KeyOperationsConfigError, match="key-service-cutover-operations"):
         check_startup()
 
 

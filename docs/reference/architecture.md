@@ -1,6 +1,6 @@
 ---
 status: draft
-last_reviewed: 2026-11-13
+last_reviewed: 2026-12-18
 ---
 
 # Architecture reference
@@ -144,7 +144,7 @@ over the key service's `/v1` routes. Driver selection is
 `WORDSWORTH_KEY_OPERATIONS` (`inprocess`, the default, or `service`; see
 [the key-service how-to](../how-to/key-service.md)). No caller is wired to
 the interface yet — production behaviour is unchanged until
-`key-service-cutover-switch`.
+`key-service-cutover-operations`.
 
 **Not `KeyProvider`/`MappingStore`.** Those hand key material and
 ciphertext straight to the caller (`key.material`, `mapping.ciphertext`) —
@@ -164,7 +164,7 @@ contract tests therefore assert separately rather than compare.
 
 ## Maintenance mode
 
-The switch's migration (`key-service-cutover-switch`) copies key state into
+The copy (`key-service-cutover-copy`) copies key state into
 the key service and verifies the copy; a write of that state during the copy
 would make the copy inconsistent. `wordsworth.maintenance` holds the state
 (the latest `maintenance_entered`/`maintenance_left` event in
@@ -191,7 +191,7 @@ role and group-role writes (`POST /roles`, `PUT /roles/{name}/types`,
 two grant writes (`POST /grants`, `POST /grants/{grant_id}/revoke`) and the
 four console role writes (`POST /console/roles`, `POST /console/roles/switch`,
 `POST /console/group-roles`, `POST /console/group-roles/delete`) — the same
-database `key-service-cutover-switch`'s migration copies and verifies.
+database `key-service-cutover-copy` copies and verifies.
 Deletion is paused too, so the migration's verification needs no tolerance
 for a deletion mid-copy.
 
