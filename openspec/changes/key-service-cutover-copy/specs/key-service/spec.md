@@ -55,6 +55,13 @@ window of the drop SHALL be measured from wordsworth's event.
 - **THEN** its output and logs hold counts and the check's name, and none of
   the values, tokens or keys it compared
 
+#### Scenario: The window event exports and verifies
+
+- **WHEN** a range of wordsworth's key-lifecycle events containing the
+  `cutover_copied` event is exported and verified
+- **THEN** the verification passes, because no payload field has the name of
+  an envelope field
+
 #### Scenario: A completed copy is recorded on both sides
 
 - **WHEN** a copy completes
