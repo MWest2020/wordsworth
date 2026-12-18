@@ -23,8 +23,12 @@ comes."
 
 ## Depends on
 
-- `key-service-cutover-switch`, archived, and the verification window it opens
-  having run out (default 7 days).
+- `key-service-cutover-copy`, `key-service-cutover-operations` and
+  `key-service-cutover-access`, archived (the withdrawn
+  `key-service-cutover-switch` was split into these on 17 Dec 2026, #610), and
+  the verification window having run out (default 7 days, measured from
+  wordsworth's latest `cutover_copied` key-lifecycle event, which
+  `key-service-cutover-copy` writes).
 - Mark's go-ahead, before this change is built and before the command is run.
 - Reveal switched to the service. `key-service-cutover` records that the
   in-process reveal needs the key vault and mappings, so the drop cannot run
@@ -38,8 +42,10 @@ comes."
   whether the console can forward one is undecided. Until reveal is switched
   this change cannot be applied. Default: not built.
 - **Which tables exactly, and drop versus revoke.** The channel says "the old
-  tables"; the names and the choice between dropping and revoking are not
-  decided. They are fixed in the switch change, which knows what it copied.
+  tables". What was copied is now named: `key_vault`, `pii_mappings`,
+  `document_keys` and `document_pseudonyms` (`key-service-cutover-copy`), and
+  `roles`, `group_roles` and `grants` (`key-service-cutover-access`). The
+  choice between dropping and revoking is still open.
 - **`key-service-cutover` no longer carries the drop.** Its spec deltas,
   including the scenario "After the window nothing sensitive is left behind",
   were deleted on 2026-11-29 in the amend of `key-service-cutover-seam`

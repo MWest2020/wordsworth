@@ -1,7 +1,10 @@
 # Tasks
 
-Not started until `key-service-cutover-switch` is archived, its window has run
-out, reveal is switched, and Mark has given his go-ahead (see `proposal.md`).
+Not started until `key-service-cutover-copy`, `-operations` and `-access`
+are archived (the switch was split into these three on 17 Dec 2026, #610),
+reveal is switched, the window measured from wordsworth's latest
+`cutover_copied` event has run out, and Mark has given his go-ahead (see
+`proposal.md`).
 
 ## 1. The drop command
 

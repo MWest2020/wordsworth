@@ -7,10 +7,10 @@
   means nobody drops tables by running the cutover.
 - **The window is enforced by the command.** It refuses inside the window
   (configurable, default 7 days) and says how long is left. The window is
-  measured from the moment the switch completed, which the switch change
-  records; where it records it is that change's to fix.
-- **Last of three builds.** Order: seam, switch, drop (see
-  `key-service-cutover`, "Three builds").
+  measured from wordsworth's latest `cutover_copied` key-lifecycle event,
+  written by `key-service-cutover-copy`.
+- **Last.** Order: seam, maintenance, copy, operations, access with reveal,
+  drop.
 - **Gated by a person.** Mark's go-ahead comes before the build and before the
   run. Waiting for the window alone is not enough.
 
@@ -25,5 +25,5 @@
 
 ## Not decided
 
-Table names, drop versus revoke, and where the switch time is stored: see the
-open questions in `proposal.md`. Nothing here is a requirement for them.
+Drop versus revoke: see the open questions in `proposal.md`. Nothing here is a
+requirement for it.
