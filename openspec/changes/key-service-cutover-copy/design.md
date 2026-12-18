@@ -182,10 +182,24 @@ ids and counts only.
 
 Two-database tests with the fixtures from `tests/conftest.py`
 (`keyservice_database_url`, `keyservice_session_factory`), `FakeTransit`
-and `InMemoryObjectStore`, in new modules each at or under 200 lines:
-`tests/test_cutover_copy.py` (modes, preconditions, window record),
-`tests/test_cutover_copy_mismatch.py` (one injected mismatch per check),
-`tests/test_cutover_copy_hygiene.py` (log and output capture). A mismatch is
+and `InMemoryObjectStore`, in new modules each at or under 200 lines. The
+build first put the command's tests in one `tests/test_cutover_copy.py` of 225
+lines and the reviewer blocked on the cap, so they are split by concern, not
+kept in one file:
+
+- `tests/test_cutover_copy_copy.py`: `copy`, `rehearse` and `verify` on a clean
+  seed, the service rows, the window record on both sides and both chains.
+- `tests/test_cutover_copy_failure.py`: the refusals (maintenance off, target
+  not empty, same database, missing setting) and a failed check (exit 1,
+  service tables empty, wordsworth unchanged).
+- `tests/test_cutover_copy_mismatch.py`: one injected mismatch per check.
+- `tests/test_cutover_copy_hygiene.py`: log and output capture.
+- Shared seed, `sides` fixture and helpers go in `tests/conftest.py` or one
+  helper module (`tests/cutover_copy_support.py`), not copied between files.
+  Whichever holds them also stays at or under 200 lines.
+
+The builder runs the line-limit check over `tests/` as well as `src/` before it
+finishes (tasks.md). A mismatch is
 injected by calling `cutover_copy_tables.copy_all` and then changing one row
 in the service session before `cutover_copy_verify.verify`, and through the
 CLI by a `sides` fixture whose service key path unwraps one key differently.

@@ -33,7 +33,10 @@ run containers, and check that none of the tests named here skipped.
 
 - [ ] `cutover_copy.py` and `cutover_copy_cli.py`, entry point
       `wordsworth-cutover-copy` with `copy --actor`, `rehearse --actor` and
-      `verify`. Proved by tests in `tests/test_cutover_copy.py`:
+      `verify`. Proved by tests in `tests/test_cutover_copy_copy.py` (the
+      passing paths) and `tests/test_cutover_copy_failure.py` (the refusals
+      and the failed check), shared seed and `sides` fixture in
+      `tests/conftest.py` or `tests/cutover_copy_support.py`:
       - `copy` with maintenance off exits 2 and writes nothing on either side;
       - `copy` or `rehearse` with any copied service table non-empty exits 2,
         names the table, and writes nothing;
@@ -56,6 +59,16 @@ run containers, and check that none of the tests named here skipped.
       failing one, with `caplog` and `capsys`, asserts that none of the seeded
       clear values, tokens, key material or the two database passwords
       appears.
+
+- [ ] Test files stay within the cap (the reviewer blocked on a 225-line
+      `tests/test_cutover_copy.py`): no file under `tests/` named
+      `test_cutover_copy*` or holding the shared helpers exceeds 200 lines, and
+      no single `tests/test_cutover_copy.py` remains. Proved by running
+      `wc -l src/wordsworth/cutover_copy*.py tests/test_cutover_copy*.py
+      tests/cutover_copy_support.py tests/conftest.py` before finishing (the
+      conftest only if the shared fixtures went there and it was changed), with
+      every count at or under 200, and by the four `test_cutover_copy_*.py` files
+      running with none skipped.
 
 ## 3. Docs, in the same PR
 
