@@ -152,6 +152,17 @@ key-lifecycle stream (`key_audit_pg.py`), in wordsworth's database, and was
 a placeholder in the skeleton build. `key-service-delete`, the first writer
 of the service's own key-lifecycle chain, corrects the docstring.
 
+`key-service-cutover-copy` takes locks on both databases in one run, never
+in the same transaction (the command holds two separate sessions, never one
+cross-database transaction). On the service's side it takes row 1 (4781)
+first, for the whole copy and its verification, and row 5 (4783) only for
+its own window event. On wordsworth's side, once the service side's event
+is appended, it takes the key-lifecycle lock (4772, `key_audit_pg.append`)
+for wordsworth's own window event, in a second, short transaction opened
+after the read-only snapshot the copy read from is closed. It never takes
+the service's audit lock (4782) or wordsworth's document chain lock (4771):
+neither stream is written by this command.
+
 ## Testing a lock order
 
 The race tests hold one side at a known point with a `threading.Event`, start

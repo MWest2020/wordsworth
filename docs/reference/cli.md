@@ -406,6 +406,59 @@ printed line says so with `"wrote": false`:
 A usage error (for example `on` without `--actor`) exits 2 and writes
 nothing.
 
+## `wordsworth-cutover-copy`
+
+Copies wordsworth's key state (`key_vault`, `pii_mappings`, `document_keys`,
+the pseudonym registry, and a domain-and-tombstone record per document) into
+the key service's database, and verifies the copy. See
+[Copying wordsworth's key state](../how-to/key-service.md#copying-wordsworths-key-state)
+for the order to run the three modes in.
+
+```bash
+wordsworth-cutover-copy rehearse --actor <who>
+wordsworth-cutover-copy copy --actor <who>
+wordsworth-cutover-copy verify
+```
+
+**Settings read**: `WORDSWORTH_DATABASE_URL` and wordsworth's own
+`WORDSWORTH_OPENBAO_*`/`WORDSWORTH_TRANSIT_KEK` (mappings) and object-store
+settings (originals); `KEYSERVICE_DATABASE_URL` and the service's own
+`KEYSERVICE_OPENBAO_*`/`KEYSERVICE_TRANSIT_KEK`. A missing or empty setting
+refuses (exit 2) and names the variable, never its value.
+
+**`copy`** refuses (exit 2, nothing written) when maintenance mode is off,
+or when any of the five tables it writes already holds a row on the
+service's side — the message names the tables and their counts. Once those
+preconditions pass, it copies, verifies, and commits only when every check
+passes; a failed check leaves the service's tables empty and wordsworth
+unchanged (exit 1). A successful `copy` appends a `cutover_copied` event to
+each side's own key-lifecycle stream.
+
+**`rehearse`** runs the same copy and the same checks, always rolled back on
+both sides — it needs no maintenance window. **`verify`** runs the same
+checks against a copy that already exists, read-only on both sides.
+
+The JSON report on stdout, the same shape for every mode:
+
+```json
+{"mode": "copy", "committed": true,
+ "checks": [{"name": "counts", "checked": 7, "failed": 0}, "..."],
+ "unsealed_key_rows": 1,
+ "tables": {"known_documents": 3, "key_vault": 2, "pii_mappings": 4,
+            "document_keys": 2, "document_tokens": 4},
+ "window": {"wordsworth_seq": 12, "service_seq": 1}}
+```
+
+A failed check instead reports `"committed": false` and `"failed_checks"`,
+naming the checks that failed, never a row's value, token or key. Nothing
+else is printed; logging carries ids and counts only.
+
+| Exit | Meaning |
+|---|---|
+| 0 | every check passed (and `copy` committed) |
+| 1 | a check failed, or the final commit split between the two databases |
+| 2 | refused before copying: a setting missing, the same database, maintenance off, or a target table not empty |
+
 ## `wordsworth-release-deleted-keys`
 
 Releases the `object_key` of documents deleted before
