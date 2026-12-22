@@ -28,7 +28,9 @@ PAUSED = {("POST", "/ingest"), ("POST", "/reprocess"),
          ("POST", "/grants"), ("POST", "/grants/{grant_id}/revoke"),
          ("POST", "/console/roles"), ("POST", "/console/roles/switch"),
          ("POST", "/console/group-roles"),
-         ("POST", "/console/group-roles/delete")}
+         ("POST", "/console/group-roles/delete"),
+         ("POST", "/console/share"),
+         ("POST", "/console/shares/{share_id}/revoke")}
 
 
 def paused_mismatch(routes: dict, rows=ROWS) -> set:
@@ -44,7 +46,7 @@ def test_the_walk_on_the_real_application():
     assert paused_mismatch(collect_routes(full_app())) == set()
 
 
-def test_exactly_seventeen_rows_are_paused():
+def test_exactly_nineteen_rows_are_paused():
     assert {(r.method, r.path) for r in ROWS if r.paused} == PAUSED
 
 

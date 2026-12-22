@@ -1,0 +1,41 @@
+{% extends "base.html" %}{% block title %}share — wordsworth{% endblock %}
+{% block who %}{{ caller }}{% endblock %}
+{% block body %}
+<p class="eyebrow">Share</p>
+{% if share %}
+<h1>Gedeeld met {{ share.recipient }}</h1>
+<p class="lede">{{ share.active }} document{{ '' if share.active == 1 else 'en' }} actief
+{% if share.revoked %}, {{ share.revoked }} ingetrokken{% endif %}. Niveau
+{% if share.role %}rol <b>{{ share.role }}</b>{% else %}PPL <b>{{ share.ppl }}</b>{% endif %},
+vervalt {{ share.expires_at.strftime('%Y-%m-%d %H:%M') }}.
+De ontvanger moet onder precies deze naam zijn ingelogd, en vindt de documenten
+onder <a href="/console/gedeeld">gedeeld met mij</a>. Een niveau boven PPL 0 wordt
+pas onthuld vanaf de documentpagina, onder de login van de ontvanger zelf.</p>
+
+{% if fout %}<p class="fout" style="margin-top:14px">{{ fout }}</p>{% endif %}
+
+<div class="card" style="margin-top:20px">
+ <div class="panel-head"><span class="dot"></span><h3>Documenten</h3>
+   <span class="badge">{{ docs|length }}</span></div>
+ <table><thead><tr><th>document</th><th>gelakte PDF</th></tr></thead>
+ <tbody>
+ {% for d in docs %}
+ <tr>
+  <td><a href="/console/documents/{{ d.id }}">{{ d.label }}</a></td>
+  <td>{% if d.redacted %}<a href="/documents/{{ d.id }}/redacted.pdf" target="_blank"
+        rel="noopener">gelakte PDF</a>{% else %}<span class="note">nog geen gelakte PDF</span>{% endif %}</td>
+ </tr>
+ {% endfor %}
+ </tbody></table>
+</div>
+
+{% if share.active %}
+<form method="post" action="/console/shares/{{ share.share_id }}/revoke" style="margin-top:20px">
+ <button class="btn" type="submit">Intrekken</button>
+</form>
+{% endif %}
+{% else %}
+<h1>Onbekende share</h1>
+<p class="fout">{{ fout or 'Deze share bestaat niet (meer).' }}</p>
+{% endif %}
+{% endblock %}

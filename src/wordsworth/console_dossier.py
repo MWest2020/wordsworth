@@ -72,7 +72,8 @@ def topic_rows(dossier: Dossier, listed: list[Topic]) -> list[dict]:
     each with a link that searches within it."""
     base = f"/console/search?dossier={quote(dossier.name, safe='')}"
     return [{"name": topics_mod.display_name(t), "count": t.document_count,
-             "claim": claim(t), "href": f"{base}&topic={t.id}"} for t in listed]
+             "claim": claim(t), "href": f"{base}&topic={t.id}",
+             "share_href": f"/console/share?topic={t.id}"} for t in listed]
 
 
 def coverage(topics: list[dict], live: int) -> dict:
@@ -89,7 +90,8 @@ def coverage(topics: list[dict], live: int) -> dict:
     return {"in_topic": in_topic, "live": live, "stale": in_topic > live}
 
 
-def mount(router, session_factory, TEMPLATES, mag_lezen, caller) -> None:
+def mount(router, session_factory, TEMPLATES, mag_lezen, caller,
+         may_issue=None) -> None:
     def _picker(request, found, status_code=200, fout=""):
         return TEMPLATES.TemplateResponse(request, "dossiers.html", {
             "dossiers": found, "fout": fout, "caller": caller(request)},
@@ -132,4 +134,5 @@ def mount(router, session_factory, TEMPLATES, mag_lezen, caller) -> None:
             "dossier": found.name, "topics": topics,
             "topics_url": f"/console/topics?dossier={quote(found.name, safe='')}",
             "coverage": coverage(topics, docs["live"]),
-            "computed_at": computed_at, "caller": caller(request)})
+            "computed_at": computed_at, "caller": caller(request),
+            "may_issue": bool(may_issue and may_issue(request))})

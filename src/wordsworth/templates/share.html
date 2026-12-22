@@ -1,0 +1,55 @@
+{% extends "base.html" %}{% block title %}delen — wordsworth{% endblock %}
+{% block who %}{{ caller }}{% endblock %}
+{% block body %}
+<p class="eyebrow">Delen</p>
+<h1>{{ label or 'Delen' }}</h1>
+{% if scope %}
+<p class="lede">{% if live is not none %}{{ live }} document{{ '' if live == 1 else 'en' }} in deze scope.
+{% else %}Deze scope is niet (meer) bekend; delen wordt geweigerd.{% endif %}
+Dit gaat via dezelfde poort, functie en audit als <code>POST /grants</code>: nooit
+breder dan dat, altijd een document-scope, altijd een vervaldatum.</p>
+{% else %}
+<p class="fout">Geen scope opgegeven. Open deze pagina vanaf een document-, onderwerp- of
+dossierpagina met de knop "Delen".</p>
+{% endif %}
+
+{% if fout %}<p class="fout" style="margin-top:14px">{{ fout }}</p>{% endif %}
+
+<div class="card" style="margin-top:20px">
+ <div class="panel-head"><span class="dot"></span><h3>Nieuwe share</h3></div>
+ <form method="post" action="/console/share" style="padding:16px">
+  {% if scope %}
+  <input type="hidden" name="{{ scope[0] }}" value="{{ scope[1] }}">
+  {% endif %}
+  <div class="field">
+   <label for="recipient">Ontvanger</label>
+   <input type="text" id="recipient" name="recipient" value="{{ recipient }}"
+          placeholder="naam waaronder de ontvanger inlogt" required>
+  </div>
+  <div class="field">
+   <label for="ppl">Niveau (PPL 0–3)</label>
+   <input type="text" id="ppl" name="ppl" value="{{ ppl }}" placeholder="{{ default_ppl }}">
+  </div>
+  <div class="field">
+   <label for="role">Of een rol</label>
+   <input type="text" id="role" name="role" value="{{ role }}" list="rollen"
+          placeholder="laat leeg voor een niveau">
+   <datalist id="rollen">{% for r in roles %}<option value="{{ r }}">{% endfor %}</datalist>
+  </div>
+  <div class="field">
+   <label for="expires_at">Vervalt op (ISO-8601, met tijdzone)</label>
+   <input type="text" id="expires_at" name="expires_at" value="{{ expires_at }}">
+  </div>
+  <button class="btn" type="submit">Delen</button>
+ </form>
+</div>
+
+<div class="sovereign">
+ <p>Alleen een niveau óf een rol, nooit allebei. Een niveau geeft standaard PPL 0
+ (alleen plaatshouders) en een vervaldatum 30 dagen vooruit; allebei verruimen
+ is een keuze die je zelf maakt. De rol <code>beheerder</code> en een
+ uitgezette rol kunnen hier niet gekozen worden.</p>
+ <p class="note" style="margin-top:10px">Het resultaat noemt elk document als
+ "document" plus de eerste acht tekens van zijn hash, nooit de bestandsnaam.</p>
+</div>
+{% endblock %}

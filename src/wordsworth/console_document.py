@@ -29,7 +29,7 @@ from .pipeline import current_state
 
 
 def mount(router, session_factory, TEMPLATES, document_guard, caller,
-         pdf_views, declared) -> None:
+         pdf_views, declared, may_issue=None) -> None:
     @router.get("/documents/{document_id}", response_class=HTMLResponse,
                 include_in_schema=False)
     def document(request: Request, document_id: UUID):
@@ -79,4 +79,5 @@ def mount(router, session_factory, TEMPLATES, document_guard, caller,
             "missing": row is None, "counts": sorted(counts.items()),
             "unbroken": unbroken, "carried": carried,
             "grants": grants, "revoked": revoked, "history": history,
-            "caller": caller(request), "pdf": pdf, "shared_only": shared_only})
+            "caller": caller(request), "pdf": pdf, "shared_only": shared_only,
+            "may_issue": bool(may_issue and may_issue(request))})

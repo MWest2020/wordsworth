@@ -7,6 +7,9 @@
 <h1>{{ dossier }}</h1>
 <p class="lede">{{ live }} document{{ '' if live == 1 else 'en' }} in dit dossier.
 Stel een vraag, kies een onderwerp of open een document.</p>
+{% if may_issue %}
+<p style="margin-top:10px"><a class="btn" href="/console/share?dossier={{ dossier|urlencode }}">Delen</a></p>
+{% endif %}
 
 <form method="get" action="/console/search" class="card pad" style="margin-top:22px">
  <input type="hidden" name="dossier" value="{{ dossier }}">
@@ -28,10 +31,11 @@ Stel een vraag, kies een onderwerp of open een document.</p>
  <p class="note" style="padding:10px 16px 0">{{ coverage.in_topic }} van {{ coverage.live }}
  documenten vallen in een onderwerp (het aantal per onderwerp is van de berekening).</p>
  {% endif %}
- <table><thead><tr><th>onderwerp</th><th>documenten</th></tr></thead>
+ <table><thead><tr><th>onderwerp</th><th>documenten</th><th></th></tr></thead>
  <tbody>
  {% for t in topics %}
- <tr><td><a href="{{ t.href }}">{{ t.name }}</a>{% if t.claim %} <span class="note" title="{{ t.claim }}">(taalmodel, {{ t.claim }})</span>{% endif %}</td><td>{{ t.count }}</td></tr>
+ <tr><td><a href="{{ t.href }}">{{ t.name }}</a>{% if t.claim %} <span class="note" title="{{ t.claim }}">(taalmodel, {{ t.claim }})</span>{% endif %}</td><td>{{ t.count }}</td>
+   <td>{% if may_issue %}<a href="{{ t.share_href }}">Delen</a>{% endif %}</td></tr>
  {% endfor %}
  </tbody></table>
  {% else %}

@@ -31,9 +31,19 @@ class Gate:
         self._detail = detail
         self._allowed = allowed
 
-    def __call__(self, request: Request) -> None:
+    @property
+    def detail(self) -> str:
+        return self._detail
+
+    def allows(self, request: Request) -> bool:
+        """The same decision ``__call__`` raises on, as a question instead of
+        a check — for a page that wants to offer a link rather than refuse a
+        request (console-share's "Delen"). One decision, asked twice."""
         caller = getattr(request.state, "caller", None)
-        if not self._allowed(caller):
+        return self._allowed(caller)
+
+    def __call__(self, request: Request) -> None:
+        if not self.allows(request):
             raise HTTPException(status_code=403, detail=self._detail)
 
 

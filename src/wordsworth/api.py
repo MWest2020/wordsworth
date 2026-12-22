@@ -523,6 +523,13 @@ def create_app(
         from fastapi.staticfiles import StaticFiles
 
         from .console import STATIC_DIR, build_router
+        # console-share: the store factory the share routes issue grants
+        # through, mounted only where one is configured -- the same
+        # condition the grant admin surface below mounts under.
+        _console_grant_store = None
+        if grant_store is not None or grant_store_factory is not None:
+            def _console_grant_store(session):
+                return grant_store_factory(session) if grant_store_factory else grant_store
         # S5: de console las het corpus zonder langs dezelfde poort te gaan als
         # /documents/{id}/anonymized en /export. Dezelfde gegevens, dezelfde
         # grens -- anders IS de console de tweede deur die zijn eigen docstring
@@ -536,7 +543,8 @@ def create_app(
                                         generator=generator,
                                         pdf_views=store is not None,
                                         maintenance=gates.maintenance,
-                                        document_guard=gates.document_read))
+                                        document_guard=gates.document_read,
+                                        grant_store=_console_grant_store))
         # Wat de browser van dit scherm mag maken: geen iframe (de Onthul-knop
         # is anders te clickjacken, met het auditspoor op naam van het
         # slachtoffer) en geen cross-site post (die kan het callerlabel van een
@@ -575,11 +583,17 @@ def create_app(
                                     status_code=403)
             from .console import TEMPLATES
 
+            # console-share: a grant-admin refusal gets its own text -- "not
+            # on the read list" would be false for a reader who simply may
+            # not issue, and the setting that decides THIS is the issuer
+            # labels, never named here any more than the read list is above.
+            is_grant_admin = getattr(exc, "detail", "") == gates.grant_admin.detail
+            context = {"caller": getattr(request.state, "caller", None),
+                       "pad": request.url.path, "is_grant_admin": is_grant_admin}
+            if is_grant_admin:
+                context["may_read"] = gates.corpus_read.allows(request)
             return TEMPLATES.TemplateResponse(
-                request, "geen_toegang.html",
-                {"caller": getattr(request.state, "caller", None),
-                 "pad": request.url.path},
-                status_code=403)
+                request, "geen_toegang.html", context, status_code=403)
 
         @app.exception_handler(404)
         def not_found(request: Request, exc):

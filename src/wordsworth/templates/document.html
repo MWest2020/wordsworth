@@ -5,6 +5,9 @@
 <h1>{{ key or id }}</h1>
 <p class="lede"><span class="state">{{ state }}</span>
   {% for t, n in counts %}<span class="pill"><b>{{ t }}</b> {{ n }}</span>{% else %}geen PII aangetroffen{% endfor %}</p>
+{% if may_issue %}
+<p style="margin-top:10px"><a class="btn" href="/console/share?document={{ id }}">Delen</a></p>
+{% endif %}
 
 {% if missing %}
 <p class="fout" style="margin-top:20px">Geen gepseudonimiseerde tekst opgeslagen voor dit document.</p>
@@ -116,9 +119,7 @@ gewoon bij en wordt geweigerd — dát is de demonstratie.</p>
 </div>
 {% else %}
 <p class="empty">Geen actieve grants voor dit document{% if revoked %}
-({{ revoked }} ingetrokken, die gelden niet meer){% endif %}. De console mag er zelf geen
-uitgeven — dat recht ligt bij de issuer-labels. Uitgeven gaat via
-<code>POST /grants</code> met een sleutel die dat mag.</p>
+({{ revoked }} ingetrokken, die gelden niet meer){% endif %}.</p>
 {% endif %}
 
 {% if not shared_only %}

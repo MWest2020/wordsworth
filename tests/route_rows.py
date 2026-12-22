@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""The 55-route inventory of api-corpus-read-gate (design.md, "Inventory") as
+"""The 66-route inventory of api-corpus-read-gate (design.md, "Inventory") as
 data: one row per method and path, with the policy it requires and why.
 
 A policy names the check a route requires: ``corpus-read``, ``grant-read``,
@@ -122,6 +122,17 @@ _CONSOLE_OTHER = [
         declared=False, paused=True),
     Row("POST", "/console/group-roles/delete", "grant-admin", "ontkoppel",
         declared=False, paused=True),
+    # console-share: the same gate, body-guarded like the rows above.
+    Row("GET", "/console/share", "grant-admin", "the share form",
+        declared=False),
+    Row("POST", "/console/share", "grant-admin", "issues grants",
+        declared=False, paused=True),
+    Row("GET", "/console/shares", "grant-admin", "the shares list",
+        declared=False),
+    Row("GET", "/console/shares/{share_id}", "grant-admin",
+        "one share's result page", declared=False),
+    Row("POST", "/console/shares/{share_id}/revoke", "grant-admin",
+        "revokes a share's grants", declared=False, paused=True),
 ]
 _CONSOLE_OPEN = [
     Row("GET", "/console/login", "open", "nobody can bring a key here"),

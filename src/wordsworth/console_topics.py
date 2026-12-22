@@ -46,14 +46,14 @@ def _rows(session, dossier_id) -> list[dict]:
          "computed_name": t.computed_name, "given_name": t.given_name,
          "document_count": t.document_count, "computed_at": t.computed_at,
          "llm_label": t.llm_label, "llm_description": t.llm_description,
-         "llm_model": t.llm_model,
+         "llm_model": t.llm_model, "share_href": f"/console/share?topic={t.id}",
          "llm_at": t.llm_at.strftime("%Y-%m-%d") if t.llm_at else ""}
         for t in topics_mod.listing(session, dossier_id)
     ]
 
 
 def mount(router, session_factory, search_index, TEMPLATES, mag_lezen=None,
-          caller=None, generator=None) -> None:
+          caller=None, generator=None, may_issue=None) -> None:
     def _page(request, dossier: str, fout: str = "", uitkomst=None,
               melding: str = ""):
         rows, berekend, gerekend_over = [], "", 0
@@ -76,7 +76,8 @@ def mount(router, session_factory, search_index, TEMPLATES, mag_lezen=None,
             "fout": fout, "berekend": berekend, "gerekend_over": gerekend_over,
             "uitkomst": uitkomst, "q": "", "melding": melding,
             "kan_labelen": generator is not None and search_index is not None,
-            "caller": caller(request) if caller else ""})
+            "caller": caller(request) if caller else "",
+            "may_issue": bool(may_issue and may_issue(request))})
 
     @router.get("/topics", response_class=HTMLResponse, include_in_schema=False)
     def topics_page(request: Request, dossier: str = "", fout: str = ""):

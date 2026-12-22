@@ -32,7 +32,7 @@ indeling ván een dossier, niet iets dat eroverheen loopt.</p>
   {% else %}<span class="badge">nog niet berekend</span>{% endif %}</div>
 
  {% if topics %}
- <table><thead><tr><th>onderwerp</th><th>documenten</th><th>herkomst</th><th>label</th></tr></thead>
+ <table><thead><tr><th>onderwerp</th><th>documenten</th><th>herkomst</th><th>label</th><th></th></tr></thead>
  <tbody>
  {% for t in topics %}
  <tr>
@@ -50,6 +50,7 @@ indeling ván een dossier, niet iets dat eroverheen loopt.</p>
    <input type="hidden" name="dossier" value="{{ dossier }}">
    <button class="btn" type="submit">{{ 'Opnieuw labelen' if t.llm_label else 'Label schrijven' }}</button>
   </form>{% else %}<span class="note">geen taalmodel</span>{% endif %}</td>
+  <td>{% if may_issue %}<a href="{{ t.share_href }}">Delen</a>{% endif %}</td>
  </tr>
  {% endfor %}
  </tbody></table>

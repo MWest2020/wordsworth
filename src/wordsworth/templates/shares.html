@@ -1,0 +1,29 @@
+{% extends "base.html" %}{% block title %}gedeelde shares — wordsworth{% endblock %}
+{% block who %}{{ caller }}{% endblock %}
+{% block body %}
+<p class="eyebrow">Shares</p>
+<h1>Wat is gedeeld</h1>
+<p class="lede">De {{ rows|length }} meest recente shares{% if total > rows|length %}
+van {{ total }} in totaal{% endif %}.</p>
+
+{% if rows %}
+<div class="card" style="margin-top:20px">
+ <table><thead><tr><th>ontvanger</th><th>door</th><th>niveau</th>
+   <th>documenten</th><th>vervalt</th><th></th></tr></thead>
+ <tbody>
+ {% for s in rows %}
+ <tr>
+  <td><b>{{ s.recipient }}</b></td>
+  <td>{{ s.actor }}</td>
+  <td>{% if s.role %}rol {{ s.role }}{% else %}PPL {{ s.ppl }}{% endif %}</td>
+  <td>{{ s.active }} actief{% if s.revoked %}, {{ s.revoked }} ingetrokken{% endif %}</td>
+  <td class="state">{{ s.expires_at.strftime('%Y-%m-%d %H:%M') }}</td>
+  <td><a href="/console/shares/{{ s.share_id }}">bekijk</a></td>
+ </tr>
+ {% endfor %}
+ </tbody></table>
+</div>
+{% else %}
+<p class="empty">Nog niets gedeeld.</p>
+{% endif %}
+{% endblock %}

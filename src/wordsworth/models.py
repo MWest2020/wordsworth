@@ -202,6 +202,10 @@ class GrantRecord(Base):
     # rollen: deze grant ontleent zijn types aan een rol. NULL = de grant draagt
     # zijn eigen lijst, zoals elke grant vóór deze kolom bestond.
     role: Mapped[str | None] = mapped_column(String, nullable=True)
+    # console-share: the grants one "Delen" issued together, or NULL for a
+    # grant issued through POST /grants or the CLI (every grant before this
+    # column, and every one issued outside a share, after it too).
+    share_id: Mapped[str | None] = mapped_column(String, nullable=True)
 
 
 class KeyVaultRecord(Base):
