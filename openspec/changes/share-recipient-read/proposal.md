@@ -73,6 +73,9 @@ therefore a declared gate `document-read`, not a helper in `api.py`; design.md
 routes are gated; its production rollout (6.1, 6.3) is still the gate before
 any non-reader gets a login, and #487 is closed. The decisions do not change.
 
+## Next
+`console-share`
+
 ## Out of scope
 
 Issuing shares from the console (`console-share`); the document page's PDF

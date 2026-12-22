@@ -1,5 +1,55 @@
 # Design: console-share
 
+## Amended 2026-12-22: the code moved since `8bbbcec`
+
+Written against `8bbbcec` (13 Nov). Since then the read and admin checks are
+declared gates (`read_gate.py`, #485) with a route inventory
+(`tests/route_rows.py`), writes pause under the maintenance gate (#584), and
+`share-recipient-read` was amended to a declared gate `document-read`. Where
+this section and the text below disagree, **this section wins**; the
+decisions (#417, #444) do not change.
+
+1. **The guard.** `_guard_grant_admin` in `api.py` is now
+   `gates.grant_admin`, a `read_gate.Gate` named `grant-admin` that calls
+   `authorize_grant_issue` and nothing else. The console receives it as
+   `admin_guard` (`_mag_beheren`), as before. `_may_issue(request) -> bool`
+   is not a second function in `api.py`: `read_gate.Gate` gains one method,
+   `allows(request) -> bool` (the caller from `request.state`, the same
+   `allowed` callable), and `__call__` becomes "raise 403 unless
+   `allows`". The console's "Delen" link asks `gates.grant_admin.allows`;
+   the share routes call `gates.grant_admin`. One decision, asked twice.
+2. **Maintenance.** Issuing and revoking a share write grant rows and
+   key-lifecycle events, as `POST /grants` and `POST /grants/{id}/revoke` do,
+   and those declare `gates.maintenance`. `POST /console/share` and
+   `POST /console/shares/{share_id}/revoke` therefore declare the
+   maintenance gate the way `console_roles.py` does for its POSTs
+   (`dependencies=[Depends(maintenance)]`,
+   `route_class_override=read_gate.GateFirst`, only when `maintenance` is
+   not `None`): while maintenance is on they answer 503 and issue or revoke
+   nothing. The three GET routes do not.
+3. **The route inventory** gets five rows in the same PR, all policy
+   `grant-admin`, `declared=False` (console routes are body-guarded):
+   `GET /console/share`, `POST /console/share` (`paused=True`),
+   `GET /console/shares`, `GET /console/shares/{share_id}`,
+   `POST /console/shares/{share_id}/revoke` (`paused=True`).
+   `registration_mismatch` stays 0.
+4. **Moved code.** `db._COLUMNS` is in `db_migrations.py` now (the column line
+   goes there). The 403 handler is at `api.py:554` (`exception_handler(403)`),
+   not 535. Line counts now: `api.py` 2050, `console.py` 238 (smaller after
+   `share-recipient-read`), `grants.py` 382, `auth.py` 175 (plus
+   `authorize_document_read` from `share-recipient-read`), `models.py` 428,
+   `db.py` 135. Find code by name, not by the line numbers below.
+5. **`share-recipient-read` is built first** and is on main before this
+   change is built; the result page's links are opened as the recipient in a
+   test. The recipient's pages read `request.state.shared_only` set by the
+   `document-read` gate; this change does not touch that gate.
+6. **#437 is closed**, so the share form and revoke button are walked in a
+   real browser. **#442**: its routes are gated on main; its production
+   rollout (6.1, 6.3) is still the gate before a non-reader gets a login.
+   This change may be built, merged and deployed before that: an issuer can
+   share, and nobody who is not a reader can log in to receive it yet.
+
+
 Code references are to origin/main `8bbbcec`.
 
 ## Decisions

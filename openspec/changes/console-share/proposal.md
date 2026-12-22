@@ -60,6 +60,14 @@ puts a share flow in the console, behind the same issuer gate.
 - Storage of the share id, the module the code lands in, and what sharing a
   topic does when the index is down were not stated; design.md states them.
 
+## Amended 2026-12-22
+
+The read and admin checks became declared gates with a route inventory
+(#485), writes pause under the maintenance gate (#584), and #437 is closed.
+design.md "Amended 2026-12-22" places the guard (`gates.grant_admin`, one new
+`Gate.allows`), the maintenance gate on the two POSTs, and the five inventory
+rows. The decisions do not change.
+
 ## Out of scope
 
 Sending mail or messages to the recipient; new grant semantics (a grant stays
