@@ -63,3 +63,37 @@ on the read list.
   reached
 - **THEN** the answer is 503 as an HTML page showing the form and the message
   that nothing was shared
+
+### Requirement: The share routes stand behind the grant gate and pause under maintenance
+
+All five share routes (`GET /console/share`, `POST /console/share`,
+`GET /console/shares`, `GET /console/shares/{share_id}`,
+`POST /console/shares/{share_id}/revoke`) SHALL be decided by the issuer gate
+of `POST /grants` and by nothing else; no role SHALL give the right to share.
+"Delen" SHALL be offered by asking that same gate. A refused caller SHALL get
+403 and no grant and no audit event SHALL come into being. While maintenance
+is on, the two POSTs SHALL answer 503 and issue or revoke nothing.
+
+#### Scenario: A reader or beheerder who is not an issuer is refused
+
+- **WHEN** a logged-in caller who is not an issuer label, whether on the
+  corpus-read list or holding the beheerder role, calls any of the five routes
+- **THEN** the answer is 403, no grant exists and the audit stream gained no
+  event
+
+#### Scenario: Maintenance pauses sharing
+
+- **WHEN** maintenance is on and an issuer posts a share or a revoke
+- **THEN** the answer is 503 and no grant or event is written
+
+### Requirement: Share pages name a document by its hash, never its filename
+
+The form, the result page, the list of shares and every refusal SHALL name a
+document by the word "document" and the first eight characters of its content
+hash, for every caller, and SHALL contain no PII value from a document,
+including its filename.
+
+#### Scenario: A filename does not appear
+
+- **WHEN** an issuer shares a document whose filename holds a person's name
+- **THEN** none of those pages contains the filename
