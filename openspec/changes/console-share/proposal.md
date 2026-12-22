@@ -36,14 +36,16 @@ puts a share flow in the console, behind the same issuer gate.
   not by grants, and a grant at PPL 0 carries no types. This change is built
   after that one is on main, and one of its tests opens a result link as the
   recipient.
-- **#437.** Every form POST under `/console` is refused in a real browser
-  today (the Origin is `null` under `Referrer-Policy: no-referrer`). The share
-  form and the revoke button are form POSTs: until #437 is fixed they work in
-  the tests and with curl and not for a person. Built after #437.
-- **#442 is a deploy gate.** A share is how a caller who is not a corpus reader
-  comes to hold a reason to log in. No such caller gets a key or a login
-  before #442 is closed: until then he also reaches `GET /search`, `/ask` and
-  the other routes that call no corpus-read check.
+- **#437** (closed). Every form POST under the console was refused in a real
+  browser (a null Origin under the no-referrer policy). Fixed; the share form
+  and the revoke button are walked in a browser.
+- **#442 is a deploy gate for logins, not for this build.** A share is how a
+  caller who is not a corpus reader comes to hold a reason to log in. No such
+  caller gets a key or a login before #442's production rollout (6.1, 6.3) is
+  recorded. The routes it named (search, ask, export) are gated on main.
+
+(Only the backticked id above is a parent for the factory's chain; the
+rest of this section is prose without code spans on purpose.)
 
 ## Amended 2026-11-13, after checking the code
 
