@@ -276,6 +276,35 @@ oracle.
 > existed. That difference should be visible to whoever investigates an incident,
 > not assumed away.
 
+## Shares: a batch of grants (console-share-service)
+
+A grant row carries an optional `share_id`: `NULL` for every grant issued
+over `POST /grants` or `wordsworth grant issue`, set only when the grant was
+issued as part of a share. A share is a batch of document grants issued and
+revoked as a whole -- `shares.share` issues one ordinary grant per live
+document of a document, a topic or a dossier, all under one `share_id` and
+in one transaction (the grants, their events and the `share_id` commit
+together or not at all); `shares.revoke` revokes every active grant of a
+share, one `grant_revoked` event each, idempotently.
+
+There is no console route or page for this yet -- that is `console-share`.
+This is only the function and the column; who may call it is decided by
+whatever route calls it.
+
+`shares.share` refuses before writing anything, each with its own message
+that never names a document by raw UUID or filename (`document <hash8>`,
+from `shared_documents.neutral_label`, same as everywhere else a share-only
+reader sees a document):
+
+- an empty recipient, or both/neither of `ppl` and `role`;
+- `ppl` outside 0-3, an unknown role, or a role that is switched off -- its
+  grants would open nothing, under [share-recipient-read](#a-document-grant-also-opens-that-document-for-reading);
+- role `beheerder` -- a share never hands out that role;
+- a missing, naive, or past `expires_at`;
+- an unknown document, topic or dossier, or a scope with no live document;
+- for a topic scope, the search index being unreachable (`SearchUnavailable`
+  propagates, nothing issued), or its read possibly cut off at its limit.
+
 ## Notes
 - Grant routes mount only when the deployment runs in reversible mode (a grant
   store is configured). In the irreversible default they are absent.

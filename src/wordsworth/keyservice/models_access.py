@@ -36,6 +36,9 @@ class GrantRecord(KeyServiceBase):
     actor: Mapped[str] = mapped_column(String, nullable=False)
     domain: Mapped[str | None] = mapped_column(String, nullable=True)
     role: Mapped[str | None] = mapped_column(String, nullable=True)
+    # console-share-service: copied to keep test_drift.py's column parity
+    # with wordsworth.models.GrantRecord.share_id.
+    share_id: Mapped[str | None] = mapped_column(String, nullable=True)
 
 
 class Role(KeyServiceBase):

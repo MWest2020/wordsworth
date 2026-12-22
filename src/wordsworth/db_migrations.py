@@ -50,6 +50,7 @@ _COLUMNS = [
     ("topics", "llm_description", "VARCHAR"),
     ("topics", "llm_model", "VARCHAR"),
     ("topics", "llm_at", "TIMESTAMPTZ"),
+    ("grants", "share_id", "VARCHAR"),
 ]
 
 # (trigger, table) -> its CREATE statement, for the triggers that are not the
