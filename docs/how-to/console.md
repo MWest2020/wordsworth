@@ -1,6 +1,6 @@
 ---
 status: draft
-last_reviewed: 2026-11-15
+last_reviewed: 2026-12-22
 ---
 
 # Reading the console
@@ -118,7 +118,19 @@ with nothing hidden shows no such notice.
 
 **`/console/documents/{id}`** shows the stored pseudonymised text with each token
 marked and labelled, plus which declared combinations the document carries in
-full and which it leaves untouched.
+full and which it leaves untouched. A caller on the corpus-read list sees all
+of that, by the document's filename. A caller admitted by a document-scoped
+grant instead (`share-recipient-read`, "`document-read`"), and not by the
+list, sees a narrower page: the text, the state, the type counts and his own
+grant on this document, named `document <hash8>` rather than by the filename —
+no other recipient's grant, no reveal history, no declared combinations. See
+[grants: a document grant also opens that document for reading](grants.md#a-document-grant-also-opens-that-document-for-reading).
+
+**`/console/gedeeld`** ("gedeeld met mij") lists the documents shared with the
+logged-in caller through a document-scoped grant, and only those, under the
+name he is logged in as. Every logged-in caller gets this page, reader or not
+— it carries no gate of its own — so a caller admitted by a share alone has
+somewhere to land. The 403 refusal page links it.
 
 **`/console/combinations`** is where a combination is *established*. Record two
 or more types with a reason, and the page shows immediately in how many
@@ -348,6 +360,13 @@ precisely the second door its own docstring forbids. Since
 state, topic and feedback routes too, not only the full text, and
 `/console/combinations` (the list and the form) is behind it as well; see
 [api-auth](api-auth.md#effect) for every route.
+
+One pair of routes is carved out of that rule (`share-recipient-read`): the
+redacted PDF and `/console/documents/{id}` also open to the recipient of an
+active, document-scoped grant on that one document, narrower than what a
+reader sees (above). `/console/gedeeld` opens to any logged-in caller and
+carries no gate at all — it lists only the caller's own shares. No other
+console page, and no other route, is affected.
 
 **An empty list means the scope is off**: every logged-in caller reads the whole
 corpus, in the console and through the API. That is the default for an

@@ -8,14 +8,16 @@ never requested as ``lezer``, the side that holds the key.
 from __future__ import annotations
 
 import re
+from datetime import datetime, timedelta, timezone
 from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
 
+from wordsworth import audit
 from wordsworth.api import create_app
 from wordsworth.grants import PostgresGrantStore
-from wordsworth.models import DocumentText
+from wordsworth.models import Document, DocumentText
 from wordsworth.pipeline import register
 
 KEYS = {"s3cret-lezer": "lezer", "s3cret-ontvanger": "ontvanger",
@@ -65,6 +67,45 @@ def test_gedeeld_lists_one_row_per_document_ignoring_a_revoked_grant(
     _login(c, "ontvanger")
     page = c.get("/console/gedeeld").text
     assert page.count(f"/console/documents/{doc_id}") == 1
+
+
+def test_gedeeld_lists_exactly_the_one_live_shared_document(session_factory):
+    """console spec, "The list shows only live, shared documents": a live
+    grant on A, a revoked one on B, an expired one on C, an active grant on a
+    deleted document, one on a superseded copy, and a global grant -- only A
+    is listed."""
+    with session_factory() as s:
+        a = Document(object_key="documents/" + "a" * 32)
+        b = Document(object_key="documents/" + "b" * 32)
+        c = Document(object_key="documents/" + "c" * 32)
+        deleted = Document(object_key="documents/" + "d" * 32)
+        survivor = Document(object_key="documents/" + "e" * 32)
+        copy = Document(object_key="documents/" + "f" * 32)
+        s.add_all([a, b, c, deleted, survivor, copy])
+        s.flush()
+        for doc, state in ((a, "extracted"), (b, "extracted"), (c, "extracted"),
+                           (deleted, "deleted"), (survivor, "extracted"),
+                           (copy, "extracted")):
+            audit.append(s, document_id=doc.id, from_state=None, to_state=state,
+                         step="test")
+        copy.superseded_by = survivor.id
+        store = PostgresGrantStore(s)
+        store.issue("ontvanger", [], "mark", document_id=a.id)
+        revoked = store.issue("ontvanger", [], "mark", document_id=b.id)
+        store.revoke(revoked.grant_id, "mark")
+        store.issue("ontvanger", [], "mark", document_id=c.id,
+                    expires_at=datetime.now(timezone.utc) - timedelta(seconds=1))
+        store.issue("ontvanger", [], "mark", document_id=deleted.id)
+        store.issue("ontvanger", [], "mark", document_id=copy.id)
+        store.issue("ontvanger", [], "mark", document_id=None)
+        s.commit()
+        a_id = a.id
+
+    c = _app(session_factory)
+    _login(c, "ontvanger")
+    page = c.get("/console/gedeeld").text
+    assert page.count("/console/documents/") == 1
+    assert f"/console/documents/{a_id}" in page
 
 
 def test_gedeeld_is_empty_for_derde_and_names_the_caller(session_factory):
@@ -197,3 +238,13 @@ def test_the_403_page_links_gedeeld(session_factory):
     r = c.get("/console", headers={"Accept": "text/html"})
     assert r.status_code == 403
     assert "/console/gedeeld" in r.text
+
+
+def test_gedeeld_declares_no_gate(session_factory):
+    from route_inventory import collect_routes, gate_name
+
+    app = create_app(session_factory=session_factory, api_keys=KEYS,
+                     corpus_read_labels=["lezer"],
+                     grant_store_factory=lambda s: PostgresGrantStore(s))
+    found = collect_routes(app)[("GET", "/console/gedeeld")]
+    assert gate_name(found) is None

@@ -16,7 +16,9 @@ from fastapi.websockets import WebSocket
 from starlette.routing import Route
 from starlette.staticfiles import StaticFiles
 
-from inventory_app import full_app, ungated_ingest_app, ungated_search_app
+from inventory_app import (corpus_read_gated_redacted_pdf_app, full_app,
+                           ungated_ingest_app, ungated_redacted_pdf_app,
+                           ungated_search_app)
 from route_inventory import (ROWS, AnyMethodRoute, Row, UnknownRouteType,
                              UnmountedParameter, WebSocketRouteFound,
                              collect_routes, count_registrations, missing_rows,
@@ -142,6 +144,18 @@ def test_a_scratch_route_without_a_row_fails():
 def test_removing_the_gate_from_search_fails():
     assert undeclared_gates(collect_routes(ungated_search_app())) == {
         ("GET", "/search")}
+
+
+# share-recipient-read, api-key-auth: "A route recorded as document read
+# that loses its gate fails the suite"
+def test_removing_the_gate_from_redacted_pdf_fails():
+    assert undeclared_gates(collect_routes(ungated_redacted_pdf_app())) == {
+        ("GET", "/documents/{document_id}/redacted.pdf")}
+
+
+def test_replacing_the_gate_on_redacted_pdf_with_corpus_read_fails():
+    assert undeclared_gates(collect_routes(corpus_read_gated_redacted_pdf_app())) == {
+        ("GET", "/documents/{document_id}/redacted.pdf")}
 
 
 def test_a_row_for_a_route_that_does_not_exist_fails():

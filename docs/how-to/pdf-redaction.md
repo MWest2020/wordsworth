@@ -1,6 +1,6 @@
 ---
 status: draft
-last_reviewed: 2026-11-17
+last_reviewed: 2026-12-22
 ---
 
 # Runbook: the redacted PDF
@@ -11,6 +11,11 @@ every detected value removed from the page — not just covered — and a typed
 label (`[PERSOON 1]`) painted on its box. ADR-0005 D11 is amended narrowly for
 this: a redacted rendering of the source PDF is a core output; other formats
 (docx and the like) stay out.
+
+`redacted.pdf` is open to a caller on the corpus-read list, and also to the
+recipient of a grant that is active, unexpired and scoped to this document —
+a PPL-0 grant included (`document-read`, see [api-auth](api-auth.md#effect)).
+`reveal.pdf` is decided by the grant presented, as before.
 
 ## Preconditions
 
@@ -208,7 +213,7 @@ see above) and an unreachable key service for the encrypted original
 for 401/403, "Niet gelukt" for anything else.
 
 Both requests go to the API routes above with the console cookie: the
-redacted PDF through the corpus-read check, the reveal PDF through the grant's
-`authorize()` and its audit record (`view=pdf`). The console adds no
-authorisation code. The reveal PDF is rendered fresh on every call, answered
+redacted PDF through `document-read` (the corpus-read list, or a grant in
+force on this document), the reveal PDF through the grant's `authorize()` and
+its audit record (`view=pdf`). The console adds no authorisation code. The reveal PDF is rendered fresh on every call, answered
 with `Cache-Control: no-store`, and never written to the object store.
