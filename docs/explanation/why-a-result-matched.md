@@ -1,6 +1,6 @@
 ---
 status: current
-last_reviewed: 2026-11-13
+last_reviewed: 2026-12-22
 ---
 
 # Why a result matched: the closest passage, not the ranking passage
@@ -79,3 +79,18 @@ passages are unavailable. Neither is silent.
   Its behaviour depends on the k-NN engine and version of production's
   OpenSearch, which cannot be checked while it is unreachable, and it would
   need a second implementation of the same choice for the in-memory index.
+
+## What a search page costs (#621)
+
+A page asks Ollama for the question's vector and OpenSearch for two ranked
+lists (BM25 and kNN, 50 each), fused by RRF. Under `rrf` (the production
+setting, `WORDSWORTH_HYBRID_FINAL_RANK`) that fused order is the answer, so
+only the hits that are shown get their text and vector fetched; before
+2026-12-22 all 50 were fetched to keep 10. Under `cosine` every vector is
+still read, because it re-sorts the whole recall set.
+
+The passage on this page needs the question's vector a second time. The
+embedder keeps the last 32 short texts it embedded (a question, never a
+document) and answers that second call itself; a failed embedding is never
+kept, so it fails again the next time, as before.
+

@@ -52,8 +52,12 @@ def hybrid_search(
     query_vector = retry_transient(lambda: embedder.embed([query])[0],
                                    settings.retry_attempts, settings.retry_base_delay,
                                    what="query_embed")
+    # Under "rrf" the recall stage already fixed the order, so only the hits
+    # that are kept need their text and vector fetched; "cosine" re-sorts the
+    # whole recall set and needs every vector.
     candidates = index.hybrid_search(query, query_vector, recall=recall, only=only,
-                                     topic=topic, knn=knn)
+                                     topic=topic, knn=knn,
+                                     fetch=size if final == "rrf" else None)
     for hit in candidates:
         hit.score = round(cosine(query_vector, hit.vector), 6) if hit.vector else 0.0
     if final == "cosine":

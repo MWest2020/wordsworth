@@ -84,7 +84,10 @@ class SearchIndex(Protocol):
                       recall: int = 50,
                       only: list[str] | None = None,
                       topic: str | None = None,
-                      knn: str = "document") -> list[Hit]: ...
+                      knn: str = "document",
+                      fetch: int | None = None) -> list[Hit]: ...
+    #: ``fetch``: return at most this many hits, the first in fused order
+    #: (None: all ``recall``). The order never depends on it.
     #: Set ONLY the passages of an indexed document -- the backfill's partial
     #: update, for the same reason as `set_dossiers`. Returns whether it was
     #: there.
@@ -247,7 +250,8 @@ class InMemoryIndex:
         ]
 
     def hybrid_search(self, query, query_vector, recall: int = 50,
-                      only=None, topic=None, knn: str = "document") -> list[Hit]:
+                      only=None, topic=None, knn: str = "document",
+                      fetch: int | None = None) -> list[Hit]:
         lexical_ids = [doc_id for doc_id, _ in self._lexical(query, only, topic)]
         if knn == "passage":
             pairs = ((d, max(cosine(query_vector, v) for v in vs))
@@ -260,6 +264,8 @@ class InMemoryIndex:
         knn = sorted(pairs, key=lambda p: p[1], reverse=True)
         knn_ids = [doc_id for doc_id, _ in knn]
         fused = fuse_ranked_ids([lexical_ids, knn_ids])[:recall]
+        if fetch is not None:
+            fused = fused[:max(0, fetch)]
         return [
             Hit(d, 0.0, self._docs[d][1], self._docs[d][2], self._docs[d][0])
             for d in fused
