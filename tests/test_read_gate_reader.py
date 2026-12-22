@@ -36,6 +36,10 @@ MAIN = {
     ("GET", "/console/roles"): 403, ("POST", "/console/roles"): 403,
     ("POST", "/console/roles/switch"): 403,
     ("POST", "/console/group-roles"): 403, ("POST", "/console/group-roles/delete"): 403,
+    # console-share: the grant-admin gate, like /console/roles.
+    ("GET", "/console/share"): 403, ("POST", "/console/share"): 403,
+    ("GET", "/console/shares"): 403, ("GET", "/console/shares/{share_id}"): 403,
+    ("POST", "/console/shares/{share_id}/revoke"): 403,
     ("POST", "/console/login"): 422, ("GET", "/console/static"): 307,
     ("GET", "/console/logout"): 303,
 }
