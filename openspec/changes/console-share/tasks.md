@@ -1,10 +1,11 @@
 # Tasks
 
-Built after `share-recipient-read` (#439) is on main and after #437 is fixed.
-Not deployed to anyone who is not a corpus reader before #442 is closed.
+Built after `share-recipient-read` (#439) is on main (#437 is closed). No
+non-reader gets a login before #442's rollout (6.1, 6.3) is recorded.
+See design.md "Amended 2026-12-22" for where the code goes now.
 
 ## 1. Sharing
-- [ ] `grants.share_id`: nullable column in `models.py` and `db._COLUMNS`.
+- [ ] `grants.share_id`: nullable column in `models.py` and `db_migrations._COLUMNS`.
       Proved by: a test that runs `init_schema` on a database whose `grants`
       table lacks it, and a test that a grant issued through `POST /grants`
       has it NULL.
@@ -53,16 +54,21 @@ Not deployed to anyone who is not a corpus reader before #442 is closed.
       deletes one document of a share and then revokes the share.
 
 ## 2. The gate
-- [ ] All five routes call `_guard_grant_admin`, which is
+- [ ] All five routes call `gates.grant_admin` (`read_gate`), which is
       `authorize_grant_issue`. Proved by: one parametrised test over the five
       routes as a logged-in caller who is not an issuer label, including one
       who is on the corpus-read list and one who holds the beheerder role: 403
       each, zero grant rows, zero audit events.
-- [ ] `_may_issue` and `_guard_grant_admin` are one decision. Proved by: a
+- [ ] `Gate.allows` and the `grant-admin` gate are one decision. Proved by: a
       test that "Delen" is absent from the document, topic and dossier page
       for a corpus reader who is not an issuer, and present for an issuer; and
       the existing grant-admin tests unchanged and green.
 - [ ] An empty issuer list refuses everybody. Proved by: a test.
+- [ ] Maintenance pauses sharing. Proved by: a test that with maintenance on,
+      `POST /console/share` and `POST /console/shares/{id}/revoke` answer 503
+      and write no grant row and no event; and the route inventory updated
+      (five rows, the two POSTs `paused=True`) with the inventory tests
+      green.
 
 ## 3. Console
 - [ ] The form, the list, the result page, revoke. Proved by: console tests
@@ -107,9 +113,8 @@ Not deployed to anyone who is not a corpus reader before #442 is closed.
 
 ## 5. Local check
 
-Run after #437 and #442 are closed, in a real browser with two profiles
-(`mark`, `gast`), not with curl alone: the share form and the revoke button
-are form POSTs, which is exactly what #437 breaks.
+In a real browser with two profiles (`mark`, `gast`), not with curl alone:
+the share form and the revoke button are form POSTs (#437 is closed).
 - [ ] In the harness (`tools/demo/serve_local.py --reset`), in a browser
       session as `mark`: share the demo dossier with `gast` at PPL 1 (28
       grants: the two deleted letters and the superseded scan get none). As

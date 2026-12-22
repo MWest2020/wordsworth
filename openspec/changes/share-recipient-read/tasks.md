@@ -29,8 +29,14 @@ grant). Every refusal below is asserted as `ontvanger` or `derde`, never as
       `grep -n "func.now" src/wordsworth/shared_documents.py` empty.
 
 ## 2. The two callers
-- [ ] `GET /documents/{id}/redacted.pdf` calls `_guard_document_read` inside
-      its session, before the document is looked up. Proved by: API tests as
+- [ ] `GET /documents/{id}/redacted.pdf` declares the `document-read` gate
+      (`read_gate_document.DocumentReadGate`, design.md "Amended
+      2026-12-22") in place of `gates.corpus_read`, so it runs before the
+      document is looked up. Also proved by: `read_gate.gate_of(route) ==
+      "document-read"`, and the route inventory updated (rows for the two
+      routes and `/console/gedeeld`; `document-read` in `REFUSING` and in
+      `undeclared_gates`) with `tests/test_read_gate.py` and the inventory
+      tests green. Proved by: API tests as
       `ontvanger`: 403 before the grant, 200 and `%PDF` after, 403 on a
       neighbour in the same dossier, 403 after revoke, 200 after a new grant
       is issued following that revoke, 403 after expiry, 403
@@ -76,7 +82,7 @@ grant). Every refusal below is asserted as `ontvanger` or `derde`, never as
       `ontvanger`: all below 400.
 - [ ] The 403 page links `/console/gedeeld`. Proved by: a test as `derde` on
       `/console` with `Accept: text/html`.
-- [ ] `console.py` is smaller than 233 lines and no new file exceeds 200.
+- [ ] `console.py` is smaller than 238 lines and no new file exceeds 200.
       Proved by: `wc -l` in the PR.
 
 ## 4. Docs
@@ -88,11 +94,9 @@ grant). Every refusal below is asserted as `ontvanger` or `derde`, never as
 
 ## 5. Local check
 
-Run after #437 is fixed (until then a real browser cannot post the console
-login form, and the walk below would be curl only) and after #442 is closed
-(until then `gast` also reaches `/search`, `/ask` and the other routes of
-#442, and the walk would show a narrower door than there is). Step 5 then
-also includes `GET /search`, `/hybrid` and `/ask` as `gast`: 403 each.
+#437 is closed and the routes of #442 are gated on main (#485), so the walk
+is done in a real browser as well as with curl. Step 5 includes
+`GET /search`, `/hybrid` and `/ask` as `gast`: 403 each.
 - [ ] In the harness (`tools/demo/serve_local.py --reset`), with the printed
       keys, as a browser would (cookie from `/console/login`,
       `Accept: text/html`). Proved by: the status codes pasted in the PR.
