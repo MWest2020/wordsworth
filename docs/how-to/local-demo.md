@@ -1,6 +1,6 @@
 ---
 status: current
-last_reviewed: 2026-11-15
+last_reviewed: 2026-12-22
 ---
 
 # The local demo: the console on synthetic data
@@ -85,14 +85,20 @@ That is 31 document rows: 28 live, 2 deleted, 1 superseded.
 
 Callers: `mark` reads the corpus and issues grants, and keeps every route;
 `gast` is logged in and is on neither list. In the browser that shows the "geen
-toegang" page. Through the API `gast` gets 403 on every corpus-read route: the
-searches (`/search`, `/hybrid`, `/ask`, `/export/*`), a document's metadata,
-state, text and redacted PDF, the topics, feedback, labels and summaries, and
-the console's combinations. The 403 comes before any lookup, so
+toegang" page, with a link to `/console/gedeeld` ("gedeeld met mij") since
+#444 (`share-recipient-read`). Through the API `gast` gets 403 on every
+corpus-read route: the searches (`/search`, `/hybrid`, `/ask`, `/export/*`), a
+document's metadata, state, text, the topics, feedback, labels and summaries,
+and the console's combinations. The 403 comes before any lookup, so
 `GET /documents/<unknown>/state` is 403 too, not 404: `gast` cannot tell which
 documents exist. `gast` also gets 403 on `GET /grants/<id>` and on the issuer
 routes (roles, grants, deletes). What `gast` keeps: `/health`, `/metrics`, the
-login and logout pages, `/openapi.json` and `/docs`.
+login and logout pages, `/openapi.json` and `/docs` -- and, once `mark` issues
+`gast` a document-scoped grant, that one document's redacted PDF and console
+page too (see "A share for gast" below). What `gast` never gets from a share
+alone: search, the document list, dossier pages, topics, feedback, the export
+ZIP and `GET /documents/{id}/anonymized` -- those stay behind the corpus-read
+list regardless of any grant.
 
 ## A walk with curl
 
@@ -109,6 +115,52 @@ curl -s -b jar -H 'Content-Type: application/json' $B/documents/<id>/reveal \
 
 The grant id is on the document page (`data-grant`); the reveal adds a row to
 the trail on that page.
+
+## A share for gast (`share-recipient-read`)
+
+`gast` holds no reveal grant of his own at the start, so this is done with
+`mark`'s key for the issue and `gast`'s for the reads:
+
+```sh
+B=http://127.0.0.1:8765
+M=jar-mark; G=jar-gast
+curl -s -c $M -o /dev/null --data-urlencode "key=<mark key>" $B/console/login
+curl -s -c $G -o /dev/null --data-urlencode "key=<gast key>" $B/console/login
+
+# 0. before the grant: gast is refused on both
+curl -s -b $G -o /dev/null -w '%{http_code}\n' $B/documents/<D>/redacted.pdf   # 403
+curl -s -b $G -o /dev/null -w '%{http_code}\n' $B/console/documents/<D>        # 403
+
+# 1. mark issues a document-scoped grant at PPL 0 -- reveals nothing, still a share
+curl -s -b $M -H 'Content-Type: application/json' $B/grants \
+     -d '{"recipient": "gast", "ppl": 0, "document_id": "<D>"}'               # 201
+
+# 2. gast reads both, and only this document on "gedeeld met mij"
+curl -s -b $G -o /dev/null -w '%{http_code}\n' $B/documents/<D>/redacted.pdf   # 200, %PDF-
+curl -s -b $G -H 'Accept: text/html' $B/console/gedeeld | grep -c "/console/documents/<D>"  # 1
+
+# 3. a neighbour in the same dossier stays refused
+curl -s -b $G -o /dev/null -w '%{http_code}\n' $B/documents/<neighbour>/redacted.pdf  # 403
+
+# 4. search and the console's own list stay refused; the 403 page links "gedeeld met mij"
+curl -s -b $G -o /dev/null -w '%{http_code}\n' -G $B/console/search --data-urlencode q=x --data-urlencode dossier=alle  # 403
+curl -s -b $G -H 'Accept: text/html' $B/console | grep -c '/console/gedeeld'  # 1
+curl -s -b $G -o /dev/null -w '%{http_code}\n' $B/search --data-urlencode q=x  # 403
+curl -s -b $G -o /dev/null -w '%{http_code}\n' -G $B/hybrid --data-urlencode q=x --data-urlencode dossier=alle  # 403
+curl -s -b $G -o /dev/null -w '%{http_code}\n' $B/ask --data-urlencode q=x     # 403
+
+# 5. mark revokes; gast is refused again and "gedeeld met mij" is empty
+curl -s -b $M $B/grants/<grant_id>/revoke -X POST
+curl -s -b $G -o /dev/null -w '%{http_code}\n' $B/documents/<D>/redacted.pdf   # 403
+curl -s -b $G $B/console/gedeeld | grep -c "/console/documents/"              # 0
+```
+
+`/search`, `/hybrid` and `/ask` answer 403 for `gast` here only because #442's
+production rollout (6.1, 6.3) and the identity-provider login it gates are
+what stand between "this change is merged" and "a non-reader can get a key or
+a login" -- on this installation that gate is already satisfied by `--reset`
+seeding `gast` a key directly. Checked once with curl and once in a real
+browser, two profiles (`mark`, `gast`): same codes.
 
 ## Adding to the seed
 

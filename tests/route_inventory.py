@@ -146,13 +146,14 @@ def orphan_rows(routes: dict, rows=ROWS) -> set:
 def undeclared_gates(routes: dict, rows=ROWS) -> set:
     """Rows that promise a declared gate their route does not declare."""
     return {(r.method, r.path) for r in rows
-            if r.declared and r.policy in ("corpus-read", "grant-read", "grant-admin")
+            if r.declared and r.policy in ("corpus-read", "grant-read", "grant-admin",
+                                           "document-read")
             and (r.method, r.path) in routes
             and gate_name(routes[(r.method, r.path)]) != r.policy}
 
 
 #: Policies under which a route refuses a caller on no list (403).
-REFUSING = ("corpus-read", "grant-read", "grant-admin", "delete")
+REFUSING = ("corpus-read", "grant-read", "grant-admin", "delete", "document-read")
 
 #: The only routes decided by the grant presented rather than by the caller.
 #: A row saying `grant` counts as a check only here: the refusal suite never

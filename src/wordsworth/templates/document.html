@@ -12,7 +12,8 @@
 <div class="card" style="margin-top:20px">
  <div class="panel-head"><span class="dot"></span><h3>Na pseudonimisering</h3>
    <span class="badge">{{ counts|sum(attribute=1) }} tokens</span></div>
- <pre class="doc" id="doctekst" data-doc="{{ id }}">{% for p in parts %}{% if p.type %}<span class="tok" data-type="{{ p.type }}" data-token="{{ p.text }}" role="button" tabindex="0" title="{{ p.type }} — klik als dit geen {{ p.type }} is">{{ p.text }}</span>{% else %}{{ p.text }}{% endif %}{% endfor %}</pre>
+ <pre class="doc" id="doctekst" data-doc="{{ id }}">{% for p in parts %}{% if p.type %}<span class="tok"{% if not shared_only %} data-type="{{ p.type }}" data-token="{{ p.text }}" role="button" tabindex="0" title="{{ p.type }} — klik als dit geen {{ p.type }} is"{% endif %}>{{ p.text }}</span>{% else %}{{ p.text }}{% endif %}{% endfor %}</pre>
+ {% if not shared_only %}
  <div style="padding:12px 16px; border-top:1px solid var(--line)" id="fbuitleg">
   <p class="note">Klopt er iets niet? <b>Klik een token</b> waarvan je vindt dat
   het geen PII is. Iets gemist? Meld het hieronder met het type.</p>
@@ -31,6 +32,7 @@
   verandert de lijsten niet vanzelf; dat blijft een wijziging die een mens
   nakijkt.</p>
  </div>
+ {% endif %}
 </div>
 {% endif %}
 
@@ -49,7 +51,7 @@
 </div>
 {% endif %}
 
-{% if carried %}
+{% if not shared_only and carried %}
 <h2>Draagt deze combinaties volledig</h2>
 <div class="card">
  <table><tbody>
@@ -58,7 +60,7 @@
  </tbody></table>
 </div>
 {% endif %}
-{% if unbroken %}
+{% if not shared_only and unbroken %}
 <h2>Onaangeroerd</h2>
 <div class="card">
  <table><tbody>
@@ -69,10 +71,15 @@
 {% endif %}
 
 <h2>Onthullen</h2>
+{% if shared_only %}
+<p class="note" style="max-width:66ch">Dit document is met jou gedeeld. Hieronder
+staat jouw eigen grant — niet die van andere ontvangers.</p>
+{% else %}
 <p class="note" style="max-width:66ch">Zelfde document, andere sleutelbos. Elke
 grant noemt een ontvanger en precies de types waarvoor die de sleutel houdt. Je
 bent hier ingelogd als <b>{{ caller }}</b>; een grant van iemand anders staat er
 gewoon bij en wordt geweigerd — dát is de demonstratie.</p>
+{% endif %}
 
 {% if grants %}
 <div class="card" id="reveal" data-doc="{{ id }}">
@@ -114,6 +121,7 @@ uitgeven — dat recht ligt bij de issuer-labels. Uitgeven gaat via
 <code>POST /grants</code> met een sleutel die dat mag.</p>
 {% endif %}
 
+{% if not shared_only %}
 <h2>Auditspoor</h2>
 <div class="card">
  <div class="panel-head"><span class="dot"></span><h3>Onthullingen op dit document</h3>
@@ -133,6 +141,7 @@ uitgeven — dat recht ligt bij de issuer-labels. Uitgeven gaat via
  </tbody></table>
  {% else %}<p class="empty">Nog niets onthuld op dit document.</p>{% endif %}
 </div>
+{% endif %}
 
 <div class="card pad sovereign">
   <p class="eyebrow">Waar dit scherm géén deur is</p>

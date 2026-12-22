@@ -67,8 +67,10 @@ def scope_off_client(world):
 READ_ROWS = [r for r in ROWS if r.policy in ("corpus-read", "grant-read")]
 
 
-def test_there_are_29_reader_rows():
-    assert len(READ_ROWS) == 29     # 28, and POST /ingest since #526
+def test_there_are_27_reader_rows():
+    # 29, minus the two routes `share-recipient-read` moved to document-read
+    # (GET /documents/{document_id}/redacted.pdf, GET /console/documents/{id}).
+    assert len(READ_ROWS) == 27
 
 
 @pytest.mark.parametrize("row", READ_ROWS, ids=lambda r: f"{r.method} {r.path}")

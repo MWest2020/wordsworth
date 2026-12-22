@@ -1,6 +1,6 @@
 ---
 status: draft
-last_reviewed: 2026-11-17
+last_reviewed: 2026-12-22
 ---
 
 # Runbook: reveal grants
@@ -121,6 +121,26 @@ The `grant_revoked` record names who revoked it: the authenticated caller's
 label, or `onbekend` when auth is off, the same as `grant_issued` names who
 issued. Before #443 it always said `operator`, so a revoke recorded before
 that fix does not say who did it.
+
+## A document grant also opens that document for reading
+
+A grant scoped to a document (not a global one) does two things now, not
+one: it still decides what its recipient may reveal, and it also lets that
+recipient read the document itself -- the redacted PDF
+(`GET /documents/{id}/redacted.pdf`) and its console page
+(`/console/documents/{id}`) -- for as long as the grant is active and
+unexpired, whatever its `allowed_types`. A grant at PPL 0 reveals nothing and
+still counts as a share: issuing one is enough to give its recipient
+something to open.
+
+What it does not open: search, the document list, dossier pages, topics,
+feedback, the export ZIP and `GET /documents/{id}/anonymized` stay behind the
+corpus-read list, and a global (unscoped) grant opens nothing by this rule at
+all. The recipient's own page is narrower than a reader's: no filename (the
+page shows `document <hash8>` instead -- a filename is not pseudonymised),
+no other recipients' grants, no reveal history, no declared combinations.
+`/console/gedeeld` ("gedeeld met mij") lists every document shared with the
+caller, and only those.
 
 ## Use a grant to reveal
 ```sh

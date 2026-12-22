@@ -7,10 +7,16 @@ from types import SimpleNamespace
 from fastapi import Depends, FastAPI, HTTPException
 
 from wordsworth.read_gate import corpus_read, gate_of, grant_admin, grant_read
+from wordsworth.read_gate_document import DocumentReadGate
 
 
 def _req(caller: str | None):
     return SimpleNamespace(state=SimpleNamespace(caller=caller))
+
+
+def _doc_req(caller: str | None, document_id: str = "11111111-1111-1111-1111-111111111111"):
+    return SimpleNamespace(state=SimpleNamespace(caller=caller),
+                           path_params={"document_id": document_id})
 
 
 def _allows(gate, caller: str | None) -> bool:
@@ -90,3 +96,42 @@ class TestGateOf:
 
         route = next(r for r in app.routes if getattr(r, "path", None) == "/open")
         assert gate_of(route) is None
+
+
+class TestDocumentRead:
+    """share-recipient-read. No database here: a reader is admitted without
+    one, and without a ``session_factory`` the gate degenerates to the plain
+    corpus-read decision (design.md, "no shares without a database")."""
+
+    def test_on_the_list_admits_without_touching_the_database(self):
+        gate = DocumentReadGate(["lezer"], session_factory=None)
+        req = _doc_req("lezer")
+        gate(req)
+        assert req.state.shared_only is False
+
+    def test_off_the_list_without_a_session_factory_denies(self):
+        gate = DocumentReadGate(["lezer"], session_factory=None)
+        try:
+            gate(_doc_req("derde"))
+            assert False, "should have raised"
+        except HTTPException as exc:
+            assert exc.status_code == 403
+            assert exc.detail == "caller not authorized for corpus read"
+
+    def test_empty_list_admits_everyone(self):
+        gate = DocumentReadGate([], session_factory=None)
+        req = _doc_req("derde")
+        gate(req)
+        assert req.state.shared_only is False
+
+    def test_gate_of_names_it_document_read(self):
+        app = FastAPI()
+        gate = DocumentReadGate(["lezer"], session_factory=None)
+
+        @app.get("/doc/{document_id}", dependencies=[Depends(gate)])
+        def doc() -> dict:
+            return {}
+
+        route = next(r for r in app.routes
+                     if getattr(r, "path", None) == "/doc/{document_id}")
+        assert gate_of(route) == "document-read"
