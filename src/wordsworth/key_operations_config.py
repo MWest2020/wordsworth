@@ -16,7 +16,7 @@ from .key_operations_service import ServiceKeyOperations
 
 #: Named in the refusal message for `service`: the change that wires a
 #: caller to the interface and removes the refusal.
-_SWITCH_CHANGE = "key-service-cutover-switch"
+_SWITCH_CHANGE = "key-service-cutover-operations"
 
 
 class KeyOperationsConfigError(Exception):

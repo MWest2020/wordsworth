@@ -39,6 +39,11 @@ mapping rows a rotation re-encrypts). No transaction takes it together with
 the document chain lock (4771). A writer that would need both is a finding
 to settle on this page first, not an order to improvise.
 
+`key-service-cutover-copy`'s `copy` and `rehearse` modes take it too, last,
+for the one `cutover_copied` event they append to wordsworth's own stream
+(after the key service's side has committed, for a real `copy`; never, for
+`rehearse`, which always rolls back).
+
 ## What follows from it
 
 - **Several documents in one transaction: lock them all first.** The first
@@ -131,11 +136,11 @@ transaction (the two databases never share one).
 
 | # | Lock | Mode | Taken by |
 |---|------|------|----------|
-| 1 | the registry advisory lock (key 4781) | `pg_advisory_xact_lock` | `pseudonymise` (`key-service-pseudonymise`), `seal` (`key-service-originals`), `DELETE /v1/documents` (`key-service-delete`) |
+| 1 | the registry advisory lock (key 4781) | `pg_advisory_xact_lock` | `pseudonymise` (`key-service-pseudonymise`), `seal` (`key-service-originals`), `DELETE /v1/documents` (`key-service-delete`), the whole run (`key-service-cutover-copy`'s `copy` and `rehearse`) |
 | 2 | the `known_documents` row | plain read/insert under lock 1 | the same three writers |
 | 3 | `document_keys` rows, by `object_key` | `FOR UPDATE` | `seal`/`open` (`key-service-originals`), `DELETE /v1/originals` and `DELETE /v1/documents` (`key-service-delete`) |
 | 4 | `pii_mappings` rows, by `pseudonym` | inserted `ON CONFLICT DO NOTHING` by `pseudonymise`; `FOR UPDATE` by a deletion | `pseudonymise` (`key-service-pseudonymise`); `DELETE /v1/documents` (`key-service-delete`) |
-| 5 | the `key_lifecycle_events` chain lock (key 4783) | `pg_advisory_xact_lock` | a writer that records a key-lifecycle event (`key-service-delete`, first writer of that chain) |
+| 5 | the `key_lifecycle_events` chain lock (key 4783) | `pg_advisory_xact_lock` | a writer that records a key-lifecycle event (`key-service-delete`, first writer of that chain); the `cutover_copied` event, only for a real `copy` (`key-service-cutover-copy`) |
 | 6 | the `access_audit` chain lock (key 4782) | `pg_advisory_xact_lock` | `append_access`, last -- the audit is the terminal leaf, nothing is taken after it (`key-service-pseudonymise`) |
 
 `key-service-pseudonymise` (this change) takes rows 1, 2, 4 and 6: it holds
