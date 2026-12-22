@@ -129,12 +129,6 @@ def _missing_triggers(conn) -> list[str]:
             for trig, t in _APPEND_ONLY if (trig, t) not in trigs]
 
 
-#: Columns added to a table that already exists in a deployed service
-#: database: ``create_all`` creates missing tables only. Each runs as
-#: ``ADD COLUMN IF NOT EXISTS``, so a second run is a no-op.
-_ADDED_COLUMNS = [("grants", "share_id", "VARCHAR")]
-
-
 def init_schema(engine: Engine, *, attempts: int = 20, lock_timeout: str = "5s",
                 wait: float = 30.0) -> None:
     """``KeyServiceBase.metadata.create_all`` plus the append-only trigger on
@@ -150,9 +144,6 @@ def init_schema(engine: Engine, *, attempts: int = 20, lock_timeout: str = "5s",
             with engine.begin() as conn:
                 conn.execute(text(f"SET LOCAL lock_timeout = '{lock_timeout}'"))
                 conn.execute(text(_FORBID_FUNCTION_SQL))
-                for table, column, kind in _ADDED_COLUMNS:
-                    conn.execute(text(f"ALTER TABLE {table} "
-                                      f"ADD COLUMN IF NOT EXISTS {column} {kind}"))
                 for stmt in _missing_triggers(conn):
                     conn.execute(text(stmt))
             return

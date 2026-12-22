@@ -37,8 +37,10 @@ class GrantRecord(KeyServiceBase):
     domain: Mapped[str | None] = mapped_column(String, nullable=True)
     role: Mapped[str | None] = mapped_column(String, nullable=True)
     #: console-share: the batch a grant was issued in; NULL for every grant
-    #: issued over the API or the CLI. Added to an existing table by
-    #: ``db.init_schema`` (``_ADDED_COLUMNS``), as ``create_all`` never would.
+    #: issued over the API or the CLI. Mirrored here only because this is a
+    #: copied table and ``tests/keyservice/test_drift.py`` holds the copy to
+    #: wordsworth's model. No migration: the service database holds no data
+    #: until the cutover and is recreated for a schema change (``db.py``).
     share_id: Mapped[str | None] = mapped_column(String, nullable=True)
 
 
