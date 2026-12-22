@@ -40,6 +40,15 @@
       never by its filename. Proved by: a test with a document whose filename
       holds a person's name, asserting the string is absent from every message
       the service raises.
+- [ ] Every refusal names a document through
+      `shared_documents.neutral_label(doc)`, never by raw UUID, including the
+      DOCUMENT-scope refusal at `shares.py:88`
+      (`raise ShareError(f"unknown document: {scope.id}")`, which the reviewer
+      of the failed run found leaking the UUID). Proved by: a test that
+      shares a DOCUMENT scope (a known document that is not live) and asserts
+      the message contains `document <hash8>` from `neutral_label` and not the
+      UUID in any form; and a test that runs every refusal case above and
+      asserts no message matches a UUID regex.
 - [ ] `shares.revoke(session, store, key_audit, share_id, actor)` revokes every
       active grant of the share, one `grant_revoked` event each, with the
       caller as actor. Proved by: a test; a test that a second revoke returns 0

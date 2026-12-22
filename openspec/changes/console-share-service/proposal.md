@@ -39,7 +39,8 @@ service takes `ppl` or `role` and a mandatory `expires_at` and picks neither.
 ## Depends on
 
 - **`share-recipient-read`** is on main (#625). The service needs
-  `shared_documents.neutral_label` from it only if a refusal names a document.
+  `shared_documents.neutral_label` from it for every refusal that names a document, the DOCUMENT-scope refusal included
+  (a UUID is not a neutral name).
 
 ## Open questions
 
