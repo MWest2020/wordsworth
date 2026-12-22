@@ -11,9 +11,8 @@ from fastapi.testclient import TestClient
 
 from inventory_app import (VALID_ID, call, full_app, ungated_ingest_app,
                            ungated_search_app)
-from route_inventory import ROWS, collect_routes
+from route_inventory import REFUSING, ROWS, collect_routes
 
-REFUSED = ("corpus-read", "grant-read", "grant-admin", "delete", "document-read")
 _ROUTES = collect_routes(full_app())
 
 
@@ -27,7 +26,7 @@ def client():
     return TestClient(full_app(), raise_server_exceptions=False)
 
 
-@pytest.mark.parametrize("row", [r for r in ROWS if r.policy in REFUSED],
+@pytest.mark.parametrize("row", [r for r in ROWS if r.policy in REFUSING],
                          ids=lambda r: f"{r.method} {r.path}")
 def test_a_caller_on_no_list_is_refused(client, row):
     resp = call(client, row)
@@ -36,7 +35,7 @@ def test_a_caller_on_no_list_is_refused(client, row):
         assert call(client, row, method="HEAD").status_code == 403
 
 
-@pytest.mark.parametrize("row", [r for r in ROWS if r.policy not in REFUSED + ("grant",)],
+@pytest.mark.parametrize("row", [r for r in ROWS if r.policy not in REFUSING + ("grant",)],
                          ids=lambda r: f"{r.method} {r.path}")
 def test_any_key_and_open_rows_are_not_refused(client, row):
     resp = call(client, row)

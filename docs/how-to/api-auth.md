@@ -1,6 +1,6 @@
 ---
 status: draft
-last_reviewed: 2026-11-26
+last_reviewed: 2026-12-22
 ---
 
 # Runbook — optional API-key authentication
@@ -53,14 +53,22 @@ or corpus metadata, or changes what a reader sees:
 
 - reads: `GET /search`, `/hybrid`, `/ask`, `/export/ranking.csv`,
   `/export/anonymized.zip`, `/documents/{id}`, `/documents/{id}/state`,
-  `/documents/{id}/anonymized`, `/documents/{id}/redacted.pdf`,
-  `/dossiers/{id}/topics`;
+  `/documents/{id}/anonymized`, `/dossiers/{id}/topics`;
+- `GET /documents/{id}/redacted.pdf` is carved out: it is decided by
+  `document-read`, the read list **or** a grant that is active, unexpired and
+  scoped to that document (a PPL-0 grant included) — see
+  [grants: a document grant lets its recipient read that
+  document](grants.md). Any other caller gets the same 403 as every other
+  read-list route;
 - writes: `POST /documents/{id}/feedback`, `POST /dossiers/{id}/topics`,
   `PATCH /topics/{id}`, `POST /topics/{id}/label`,
   `POST /dossiers/{id}/summaries`, `POST /reprocess`, and `POST /ingest`
   (since #526: an upload writes documents and dossier memberships every
   reader then sees, and uses OCR, NER and embedding time);
-- every console page that shows the corpus, `/console/combinations` included.
+- every console page that shows the corpus, `/console/combinations` included,
+  except `/console/documents/{id}` (the same `document-read` carve-out as the
+  redacted PDF) and `/console/gedeeld`, which any logged-in caller opens to
+  see only the documents shared with him.
 
 On the API routes the check is declared on the route, so it runs **before**
 parameter validation and before any lookup: a caller without corpus read gets

@@ -64,13 +64,15 @@ def scope_off_client(world):
     return world.client(corpus_read_labels=[])
 
 
-READ_ROWS = [r for r in ROWS if r.policy in ("corpus-read", "grant-read")]
+READ_ROWS = [r for r in ROWS
+            if r.policy in ("corpus-read", "grant-read", "document-read")]
 
 
-def test_there_are_27_reader_rows():
-    # 29, minus the two routes `share-recipient-read` moved to document-read
-    # (GET /documents/{document_id}/redacted.pdf, GET /console/documents/{id}).
-    assert len(READ_ROWS) == 27
+def test_there_are_29_reader_rows():
+    # The redacted PDF and the console document page moved from corpus-read
+    # to document-read (share-recipient-read); a reader on the list answers
+    # them exactly as before, so they stay reader rows here.
+    assert len(READ_ROWS) == 29
 
 
 @pytest.mark.parametrize("row", READ_ROWS, ids=lambda r: f"{r.method} {r.path}")

@@ -99,6 +99,34 @@ def ungated_search_app():
     return app
 
 
+def ungated_redacted_pdf_app():
+    """The real application with the redacted-PDF route rebuilt without its
+    `document-read` gate (share-recipient-read)."""
+    app = full_app()
+    i, old = next((i, r) for i, r in enumerate(app.router.routes)
+                  if isinstance(r, APIRoute)
+                  and r.path == "/documents/{document_id}/redacted.pdf")
+    app.router.routes[i] = APIRoute(old.path, old.endpoint, methods=old.methods)
+    return app
+
+
+def corpus_read_gated_redacted_pdf_app():
+    """The real application with the redacted-PDF route declaring the
+    corpus-read gate instead of `document-read` (share-recipient-read): the
+    scenario the api-key-auth spec names, "replaced by the corpus-read
+    gate"."""
+    app = full_app()
+    i, old = next((i, r) for i, r in enumerate(app.router.routes)
+                  if isinstance(r, APIRoute)
+                  and r.path == "/documents/{document_id}/redacted.pdf")
+    corpus_read_dep = next(d for r in app.router.routes if isinstance(r, APIRoute)
+                           and r.path == "/documents/{document_id}/anonymized"
+                           for d in r.dependencies)
+    app.router.routes[i] = APIRoute(old.path, old.endpoint, methods=old.methods,
+                                    dependencies=[corpus_read_dep])
+    return app
+
+
 def _rebuilt_ingest_app(**route_kwargs):
     """The real application with `POST /ingest` rebuilt as a plain `APIRoute`
     (no `GateFirst`), with whatever `dependencies` the caller passes."""
