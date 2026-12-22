@@ -1,5 +1,89 @@
 # Design: share-recipient-read
 
+## Amended 2026-12-22: the code moved since `8bbbcec`
+
+This design was written against origin/main `8bbbcec` (13 Nov). Since then
+`api-corpus-read-gate` (#485), `keycloak-groups-to-roles`, `console-pdf-views`,
+`ingest-requires-corpus-read` (#528) and the maintenance gate (#584) landed.
+Where this section and the text below disagree, **this section wins**; the
+decisions (#416, #444, items 1 to 8) do not change, only where the code goes.
+
+1. **The read checks are declared gates now, not body calls.**
+   `_guard_corpus_read` no longer exists. `read_gate.py` builds `Gate`
+   objects (a FastAPI dependency that raises 403 and names itself), and
+   routes declare them: `GET /documents/{id}/redacted.pdf` is at `api.py:692`
+   with `dependencies=[Depends(gates.corpus_read)]`. The new check is
+   therefore **a declared gate named `document-read`**, not a
+   `_guard_document_read` helper:
+   - a class `DocumentReadGate(Gate)` in a new module
+     `src/wordsworth/read_gate_document.py` (as `read_gate_maintenance.py`
+     holds `MaintenanceGate`; `read_gate.py` is 180 lines and stays under
+     200). Constructed with the corpus-read labels and the session factory.
+   - `__call__(request)`: the caller from `request.state`; when
+     `authorize_corpus_read` admits him it returns without touching the
+     database (a reader never reaches the grants query). Otherwise it reads
+     `request.path_params["document_id"]`; an id that does not parse as a
+     UUID is the same 403. It opens its own session, asks
+     `shared_documents.is_shared(session, caller, document_id, now)`, and
+     raises `HTTPException(403, "caller not authorized for corpus read")` --
+     the corpus-read gate's detail, word for word -- unless that is true. It
+     sets `request.state.shared_only = True` when the admission rested on
+     the share alone, `False` otherwise.
+   - `authorize_document_read(caller, labels, *, shared)` in `auth.py` stays
+     the pure decision the gate calls (`auth.py` is 175 lines).
+   - `read_gate.Gates` gains a `document_read` field and `read_gate.build`
+     builds it from the same resolved `readers` list (one source: no route
+     closes over a list still `None`). With `session_factory=None` it is the
+     plain corpus-read decision (no shares without a database).
+   - Because the gate is declared, it runs before the route body: before
+     `document_gone.check`, before the superseded check and before the box
+     map lookup. For a caller off the list an unknown, deleted, hidden,
+     unshared, revoked and expired document are the same 403, as the
+     section "Order of checks" below requires, and the 404/409/410 answers
+     exist only after admission.
+2. **The console document page** (`console.py:161`, `document()`) calls
+   `_mag_lezen(request)` today, which is the corpus-read gate passed in as
+   `guard`. It calls the document-read gate instead (passed into
+   `build_router` as one new parameter, e.g. `document_guard`), in its body
+   like every console page (console routes are body-guarded,
+   `declared=False` in `tests/route_rows.py`), and reads
+   `request.state.shared_only` to choose the narrow page.
+   `console.py` is **238** lines now, not 233; the page moves to
+   `console_document.py` as planned and `console.py` must end smaller than
+   238.
+3. **The route inventory** (`tests/route_rows.py`, `tests/route_inventory.py`)
+   holds every route with the policy it requires, and the suite fails on a
+   route that does not match its row. This change updates it in the same PR:
+   - `GET /documents/{document_id}/redacted.pdf`: policy `document-read`,
+     declared.
+   - `GET /console/documents/{document_id}`: policy `document-read`,
+     `declared=False`.
+   - `GET /console/gedeeld`: a new row, policy `any-key`, `declared=False`.
+   - `route_inventory.py`: `document-read` joins `REFUSING` (it answers 403
+     to a caller on no list who holds no share, which is what the refusal
+     suite asserts) and the declared-gate check in `undeclared_gates`.
+   - `registration_mismatch` stays 0: one new registration, one new row.
+4. **The maintenance gate** pauses writes. Both routes here are reads and
+   declare no maintenance gate; `/console/gedeeld` is a read. Nothing to add.
+5. **Groups.** `request.state.groups` (keycloak-groups-to-roles) maps groups
+   to roles. A share names a recipient label; it is never matched against a
+   group. A grant naming a role that a group holds is still a grant to its
+   recipient only. No change from the design below.
+6. **#437 is closed** (console form POSTs work in a real browser), so the
+   local walk in tasks.md section 5 is done with curl and in a browser.
+7. **#442.** The routes it names are all gated on main (#485; route
+   inventory). What remains of #442 is the production rollout (tasks 6.1 to
+   6.4 of the archived `api-corpus-read-gate`), and #487 (reveal answered
+   before the grant check) is closed. The rule stands unchanged: this change
+   may be built, merged and deployed; **no caller who is not a corpus reader
+   gets a key or a login before 6.1 and 6.3 are recorded on #442.** The
+   deploy of this change is harmless before then: without a recipient who
+   is not a reader, nobody is admitted by a share alone.
+8. **Line references below** (`api.py:711`, `console.py:163`, `api.py:678`,
+   873, 1000, 1382, 1512, 1650, the 2009-line count) are to `8bbbcec`. Find
+   the routes by path, not by line.
+
+
 Source of the decision: issue #416 (M2), on its default. Code references are
 to origin/main `8bbbcec`.
 
@@ -128,10 +212,10 @@ caller off the list an unknown, hidden, unshared, revoked and expired document
 all give the same 403 with the same detail, "caller not authorized for corpus
 read". Only after admission do 404 and 409 exist.
 
-The guard lives in `api.py` next to `_guard_corpus_read`:
-`_guard_document_read(request, session, document_id) -> bool`. It raises 403 or
-returns whether the admission rested on the share alone. A caller on the list
-never reaches the grants query.
+The guard is the declared gate `document-read`
+(`read_gate_document.DocumentReadGate`, see "Amended 2026-12-22", item 1). It
+raises 403 or sets `request.state.shared_only` to whether the admission rested
+on the share alone. A caller on the list never reaches the grants query.
 
 ## What the server does for a recipient's request
 
@@ -228,7 +312,9 @@ routes behind them are closed by #442, not here.
 | `console_shared.py` | new | `mount(...)`: `/console/gedeeld` |
 | `console_document.py` | new | the document page, moved out of `console.py` |
 | `console.py` | 233 | shrinks: the document page (lines 160-190) moves out; two `mount` calls and one parameter come in |
-| `api.py` | 2009 | `_guard_document_read` next to `_guard_corpus_read`; one changed call in `redacted_pdf`; one argument to `build_router` |
+| `api.py` | 2050 | `redacted_pdf` declares `gates.document_read` instead of `gates.corpus_read`; one argument to `build_router` |
+| `read_gate.py` / `read_gate_document.py` (new) | 180 / new | `Gates.document_read`, built in `build`; the gate class in its own module |
+| `tests/route_rows.py`, `tests/route_inventory.py` | | two rows changed, one added; `document-read` in `REFUSING` and `undeclared_gates` |
 | `templates/gedeeld.html` | new | |
 | `templates/document.html`, `base.html`, `geen_toegang.html` | | conditionals and one link |
 

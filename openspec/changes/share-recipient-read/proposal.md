@@ -64,6 +64,15 @@ search, no list". If Mark answers otherwise, this change is withdrawn and
   post the console's login form, so the local check would have to be done with
   curl only.
 
+## Amended 2026-12-22
+
+The code moved since this was written: the read checks are declared gates
+(`read_gate.py`, #485) and every route sits in a route inventory. The check is
+therefore a declared gate `document-read`, not a helper in `api.py`; design.md
+"Amended 2026-12-22" says where everything goes now. #437 is closed. #442's
+routes are gated; its production rollout (6.1, 6.3) is still the gate before
+any non-reader gets a login, and #487 is closed. The decisions do not change.
+
 ## Out of scope
 
 Issuing shares from the console (`console-share`); the document page's PDF
