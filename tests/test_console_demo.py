@@ -179,7 +179,10 @@ def test_a_grant_for_another_document_is_not_offered(session_factory):
     assert "iemand-anders" not in c.get(f"/console/documents/{a.id}").text
 
 
-def test_without_grants_the_page_says_the_console_may_not_issue_them(session_factory):
+def test_without_grants_the_page_says_so_and_no_longer_says_the_console_cannot_issue(
+        session_factory):
+    """console-share: the console issues grants now (through the grant-admin
+    gate), so "De console mag er zelf geen uitgeven" went."""
     with session_factory() as s:
         d = _seed(s, "a.pdf", "Aan [PERSON:aabbccdd].")
     c = TestClient(create_app(session_factory=session_factory, api_keys=KEYS),
@@ -187,7 +190,8 @@ def test_without_grants_the_page_says_the_console_may_not_issue_them(session_fac
                       base_url="https://testserver")
     c.post("/console/login", data={"key": "s3cret"})
     page = c.get(f"/console/documents/{d.id}").text
-    assert "Geen actieve grants" in page and "POST /grants" in page
+    assert "Geen actieve grants" in page
+    assert "mag er zelf geen" not in page
 
 
 def test_the_trail_names_types_and_never_values(session_factory):
