@@ -51,8 +51,32 @@ grant). Every refusal below is asserted as `ontvanger` or `derde`, never as
       `/console/dossier?dossier=…`, `/console/search`, `/console/topics`,
       `/console/feedback`, `/console/roles`, `GET /documents/{id}/anonymized`,
       `/export/anonymized.zip` and `POST /dossiers/{id}/summaries` answers 403.
-- [ ] A reader on the list is unaffected. Proved by: the existing suite
-      unchanged and green, plus a test that `lezer` gets 404 from
+- [ ] The tests that count or list policies change with the route's policy;
+      the suite is NOT "unchanged". Proved by these tests, green after the
+      edit:
+      - `tests/test_read_gate_reader.py:67`: `READ_ROWS` also takes
+        `document-read` rows, and `:71` `test_there_are_29_reader_rows` is
+        restated (the redacted PDF stays a reader row; the count is checked
+        against the rows, not a remembered number).
+      - `tests/test_route_refusal.py:16`: its own `REFUSED` tuple is a second
+        copy of `REFUSING` (`tests/route_inventory.py:155`). Single-source it:
+        import `REFUSING` from `route_inventory` and delete the copy, so
+        `document-read` is added once. Proved by: `grep -n "corpus-read\",
+        \"grant-read" tests/` finds one tuple.
+- [ ] The `api-key-auth` delta is what the inventory enforces. Proved by: the
+      inventory tests failing when `GET /documents/{id}/redacted.pdf` is
+      recorded as `corpus-read` or declares `gates.corpus_read` (the scenario
+      "A route recorded as document read that loses its gate fails the
+      suite"), and `/console/gedeeld` recorded as `any-key` with no gate and
+      requested as `derde` answering 200 with an empty list.
+- [ ] `/console/gedeeld` sets no `shared_only`, has no gate, and narrows its
+      navigation itself (design.md "Amended", item 9). Proved by: a test as
+      `ontvanger` (200, navigation "gedeeld met mij" and "afmelden" only), as
+      `lezer` (200, full navigation), and as `derde` (200, empty list); and a
+      test that the route declares no gate (`read_gate.gate_of(route)` is
+      none).
+- [ ] A reader on the list is unaffected. Proved by: the rest of the existing
+      suite green, plus a test that `lezer` gets 404 from
       `GET /documents/{id}/redacted.pdf` for an unknown id (the console
       document page has no 404: it renders "Geen gepseudonimiseerde tekst opgeslagen" for a
       reader, as today) and the full page for a document also shared with him.
@@ -91,6 +115,16 @@ grant). Every refusal below is asserted as `ontvanger` or `derde`, never as
       authentication yet" caveat goes (a grant has named its recipient since
       `authorize` checks the caller). `docs/how-to/local-demo.md`: the walk
       below. Front matter `status`, `last_reviewed`.
+- [ ] The docs that describe the redacted-PDF check change with the code.
+      `docs/how-to/api-auth.md` (the read-list section, lines 51 to 71: the
+      list of routes it guards and the 403 sentence; `redacted.pdf` is decided
+      by `document-read`: the list, or a grant in force on that document) and
+      `docs/how-to/pdf-redaction.md` (line 211, "redacted PDF through the
+      corpus-read check"; lines 8 and 187 for who may call it).
+      `docs/how-to/console.md` (the page "Gedeeld met mij" and the
+      recipient's narrower document page). Proved by: `grep -rn "redacted.pdf"
+      docs/` shows no sentence that still says the corpus-read list alone
+      decides it.
 
 ## 5. Local check
 
