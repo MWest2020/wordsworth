@@ -427,7 +427,8 @@ class OpenSearchIndex:
 
     @_reads
     def hybrid_search(self, query, query_vector, recall: int = 50,
-                      only=None, topic=None, knn: str = "document") -> list[Hit]:
+                      only=None, topic=None, knn: str = "document",
+                      fetch: int | None = None) -> list[Hit]:
         bm25 = self._ranked_ids(
             {"query": _scoped(_bm25(query), only, topic),
              "size": recall, "_source": False}
@@ -439,11 +440,23 @@ class OpenSearchIndex:
         fused = fuse_ranked_ids([bm25, knn])[:recall]
         if not fused:
             return []
-        docs = self._client.mget(
-            body={"ids": fused}, index=self._index,
-            _source=["object_key", "vector", "text"],
-        )["docs"]
-        by_id = {d["_id"]: d.get("_source", {}) for d in docs if d.get("found")}
+        # `fetch`: how many hits the caller keeps, in fused order. The order is
+        # decided above, so only those need their source; each one carries the
+        # whole text and a 1024-number vector, and fetching all `recall` of
+        # them was most of a search's time on the real index (#621). A miss
+        # (an id the mget no longer finds) is refilled from the next ids, so
+        # the caller still gets `fetch` hits when there are that many.
+        want = len(fused) if fetch is None else max(0, fetch)
+        by_id: dict = {}
+        start = 0
+        while start < len(fused) and len(by_id) < want:
+            batch = fused[start:start + (want - len(by_id))]
+            start += len(batch)
+            docs = self._client.mget(
+                body={"ids": batch}, index=self._index,
+                _source=["object_key", "vector", "text"],
+            )["docs"]
+            by_id.update({d["_id"]: d.get("_source", {}) for d in docs if d.get("found")})
         return [
             Hit(doc_id, 0.0, by_id[doc_id].get("object_key"),
                 by_id[doc_id].get("vector"), by_id[doc_id].get("text"))
