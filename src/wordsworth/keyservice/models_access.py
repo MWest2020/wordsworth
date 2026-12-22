@@ -36,6 +36,10 @@ class GrantRecord(KeyServiceBase):
     actor: Mapped[str] = mapped_column(String, nullable=False)
     domain: Mapped[str | None] = mapped_column(String, nullable=True)
     role: Mapped[str | None] = mapped_column(String, nullable=True)
+    #: console-share: the batch a grant was issued in; NULL for every grant
+    #: issued over the API or the CLI. Added to an existing table by
+    #: ``db.init_schema`` (``_ADDED_COLUMNS``), as ``create_all`` never would.
+    share_id: Mapped[str | None] = mapped_column(String, nullable=True)
 
 
 class Role(KeyServiceBase):

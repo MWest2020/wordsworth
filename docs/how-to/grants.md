@@ -142,6 +142,41 @@ no other recipients' grants, no reveal history, no declared combinations.
 `/console/gedeeld` ("gedeeld met mij") lists every document shared with the
 caller, and only those.
 
+## Share from the console (console-share)
+
+"Delen" on a document, a topic or a dossier page issues grants from the
+console. It is a batch of ordinary grants: one per live document, each issued
+through `issue_grant` with its own `grant_issued` event, exactly as
+`POST /grants` would, and held together by a `share_id` on the grant rows.
+
+- **Who.** The same gate as `POST /grants`: the issuer labels
+  (`WORDSWORTH_GRANT_ISSUER_LABELS`), nobody else. The beheerder role does not
+  open it, and a reader who is no issuer sees no "Delen" button and gets 403
+  on the share pages (with a refusal text about issuing, not about the read
+  list). An empty issuer list refuses everybody.
+- **What.** A recipient (the name he logs in under, matched exactly), a level
+  (PPL 0 by default) or an active role (never `beheerder`, never a role that
+  is switched off), and an expiry (30 days by default; there is no "never").
+  Each grant is issued on its document's own domain.
+- **Which documents.** A document: that one, if it is live. A dossier: every
+  live member, without the 200-row cap of the document list. A topic: its
+  members in the search index, intersected with the dossier's live documents;
+  if the index read reaches its limit the share is refused, and if the index
+  is down the page says "er is niets gedeeld" (503). Deleted and superseded
+  documents get no grant.
+- **A snapshot.** A document that joins the dossier or topic later is not
+  shared. Sharing the same documents again is a second share.
+- **All or nothing.** Every refusal comes before the first grant is written;
+  the grants, their events and the share id commit together.
+- **The result page** (`/console/shares/<id>`) lists, per document,
+  `document <hash8>` (never the filename), the console page and, where a box
+  map exists, the redacted PDF. Those links open for the recipient because of
+  the previous section. Revoking a share revokes its active grants in one
+  step, once: a second revoke writes nothing. `/console/shares` lists the 200
+  newest shares.
+- **Maintenance.** While maintenance is on, issuing and revoking answer 503
+  and write nothing, like `POST /grants`.
+
 ## Use a grant to reveal
 ```sh
 curl -XPOST $API/documents/<doc>/reveal -H 'content-type: application/json' \
