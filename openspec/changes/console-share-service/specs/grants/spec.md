@@ -23,7 +23,15 @@ it. A dossier of any size SHALL be shared whole.
 Every refusal SHALL come before the first write. A message of the service SHALL
 NOT contain a PII value from a document, including its original filename; it
 SHALL name a document by the word "document" and the first eight characters of
-its content hash.
+its content hash, as `shared_documents.neutral_label(doc)` gives it. This
+holds for every refusal, including the refusal of a document scope whose
+document is unknown or has none live: no message SHALL carry a raw UUID.
+
+#### Scenario: A refusal names a document without its UUID
+
+- **WHEN** a share is requested for a document scope that is refused
+- **THEN** the message names the document as `document <hash8>`, and neither
+  the document's UUID nor its filename appears in it
 
 #### Scenario: A dossier is shared
 
