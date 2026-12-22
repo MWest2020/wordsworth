@@ -1,57 +1,12 @@
 # Tasks
 
-Built after `share-recipient-read` (#439) is on main (#437 is closed). No
-non-reader gets a login before #442's rollout (6.1, 6.3) is recorded.
-See design.md "Amended 2026-12-22" for where the code goes now.
-
-## 1. Sharing
-- [ ] `grants.share_id`: nullable column in `models.py` and `db_migrations._COLUMNS`.
-      Proved by: a test that runs `init_schema` on a database whose `grants`
-      table lacks it, and a test that a grant issued through `POST /grants`
-      has it NULL.
-- [ ] `shares.share(session, store, key_audit, scope, recipient, *, ppl|role,
-      expires_at, actor, index)` issues one grant per live document through
-      `grants.issue_grant`, under one share id, in one transaction. Proved by:
-      one test per scope (document, topic with `InMemoryIndex`, dossier)
-      asserting the grant rows, their `share_id`, their domain, and one
-      `grant_issued` event per grant.
-- [ ] A dossier holding a deleted document and a superseded copy issues no
-      grant for either. Proved by: a test. A dossier of more than 200 live
-      documents issues one grant for each. Proved by: a test with 201.
-- [ ] A topic is read from the index; a stale index entry for a deleted
-      document issues nothing. Proved by: a test.
-- [ ] Index down while sharing a topic: nothing issued. Proved by: a test with
-      an index whose `documents_in` raises `SearchUnavailable`: the call
-      raises it, zero grant rows, zero audit events; and a test that sharing a
-      document and a dossier works with that same index.
-- [ ] All or nothing. Proved by: a test with `PostgresGrantStore` and
-      `PostgresKeyLifecycleAudit` on one session (not the in-memory doubles,
-      which have no transaction to roll back) in which `issue_grant` fails on
-      the third document and, after rollback, no grant row and no audit event
-      of that share exists.
-- [ ] A topic whose index read returns exactly `limit` entries is refused.
-      Proved by: a test with an index stub and a small `limit`: zero rows,
-      zero events, and the message.
-- [ ] Every refusal before a write: empty recipient, both and neither of
-      `ppl`/`role`, `ppl` 4, unknown role, a role that is switched off, role
-      `beheerder`, expiry missing,
-      naive, in the past, unknown document/topic/dossier, a scope without a
-      live document. Proved by: one test per case asserting zero rows and zero
-      events.
-- [ ] Defaults PPL 0 and 30 days. Proved by: a console test posting the form
-      with only a recipient.
-- [ ] `shares.revoke(session, store, key_audit, share_id, actor)` revokes every
-      active grant of the share, one `grant_revoked` event each, with the
-      caller as actor. Proved by: a test; a test that a second revoke returns 0
-      and writes no event; a test that a grant of another share and a grant
-      without a share stay active; a test that an unknown share id is 404.
-- [ ] Two revokes at once write one event per grant. Proved by: the query
-      carries `with_for_update()` (asserted on the compiled statement), and a
-      database test with two sessions: the first revokes and holds its
-      transaction, the second blocks, and after both commit the stream holds
-      exactly one `grant_revoked` per grant.
-- [ ] Deleting a shared document needs no change. Proved by: a test that
-      deletes one document of a share and then revokes the share.
+Built after `share-recipient-read` (#439) and `console-share-service` are on
+main (#437 is closed). No non-reader gets a login before #442's rollout (6.1,
+6.3) is recorded. See design.md "Amended 2026-12-22" for where the code goes
+now. Section 1 (the `grants.share_id` column, `shares.share`, `shares.revoke`,
+scope selection, all-or-nothing, the refusals before a write) moved to
+`console-share-service`; the numbers below are kept so references hold. Every
+task here proves the console on top of that service.
 
 ## 2. The gate
 - [ ] All five routes call `gates.grant_admin` (`read_gate`), which is
@@ -73,6 +28,8 @@ See design.md "Amended 2026-12-22" for where the code goes now.
 ## 3. Console
 - [ ] The form, the list, the result page, revoke. Proved by: console tests
       per route in `tests/test_console_share.py`.
+- [ ] Defaults PPL 0 and 30 days. Proved by: a console test posting the form
+      with only a recipient.
 - [ ] The result page links the document page for every document and the
       redacted PDF only where a box map exists. Proved by: a test with one
       document with and one without a `BoxMap` row.
@@ -109,7 +66,12 @@ See design.md "Amended 2026-12-22" for where the code goes now.
 ## 4. Docs
 - [ ] `docs/how-to/grants.md`: sharing from the console, who may (issuer
       labels), defaults, that a share is a snapshot, revoking, the index for a
-      topic. Front matter `status`, `last_reviewed`.
+      topic. Front matter `status`, `last_reviewed`. Proved by: the file in the
+      PR diff with both front matter keys set.
+- [ ] `docs/reference/architecture.md` (the paragraph at "four console role
+      writes" that lists the writes paused under maintenance): add
+      `POST /console/share` and `POST /console/shares/{share_id}/revoke`.
+      Proved by: the file in the PR diff, and the route inventory test green.
 
 ## 5. Local check
 

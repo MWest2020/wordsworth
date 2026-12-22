@@ -1,5 +1,15 @@
 # Design: console-share
 
+## Amended 2026-12-22, split: the service moved out
+
+This change is the console layer. The sections "Storage", "`shares.py`"
+(scope to documents, index down, refusals before a write, domain, types,
+revoke, sharing twice) describe the contract of `console-share-service`, which
+owns them and is built first. They stay below as the interface this layer
+calls; this change does not implement or alter them. Rejected: one change
+built in one run (it ran out at 194 turns); a cut between page modules (the
+gate and the pages share one `may_issue` decision and would be built twice).
+
 ## Amended 2026-12-22: the code moved since `8bbbcec`
 
 Written against `8bbbcec` (13 Nov). Since then the read and admin checks are
