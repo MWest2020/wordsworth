@@ -35,7 +35,8 @@ _API_READ = [
     Row("GET", "/documents/{document_id}/state", "corpus-read", "which documents exist"),
     Row("GET", "/documents/{document_id}", "corpus-read", "every audit payload"),
     Row("GET", "/documents/{document_id}/anonymized", "corpus-read", "the text"),
-    Row("GET", "/documents/{document_id}/redacted.pdf", "corpus-read", "the document"),
+    Row("GET", "/documents/{document_id}/redacted.pdf", "document-read",
+        "the document, or a share on it"),
     Row("GET", "/export/anonymized.zip", "corpus-read", "every text"),
     Row("GET", "/search", "corpus-read", "ids, scores, object keys, passage"),
     Row("GET", "/hybrid", "corpus-read", "same"),
@@ -98,8 +99,8 @@ _CONSOLE_READ = [
     Row("GET", "/console", "corpus-read", "dossier picker", declared=False),
     Row("GET", "/console/dossier", "corpus-read", "same", declared=False),
     Row("GET", "/console/documents", "corpus-read", "alle documenten", declared=False),
-    Row("GET", "/console/documents/{document_id}", "corpus-read", "one document",
-        declared=False),
+    Row("GET", "/console/documents/{document_id}", "document-read",
+        "one document, or a share on it", declared=False),
     Row("GET", "/console/search", "corpus-read", "search page", declared=False),
     Row("GET", "/console/topics", "corpus-read", "topics page", declared=False),
     Row("GET", "/console/feedback", "corpus-read", "feedback page", declared=False),
@@ -127,6 +128,7 @@ _CONSOLE_OPEN = [
     Row("POST", "/console/login", "open", "same"),
     Row("GET", "/console/static", "open", "fonts, console.js, login's own assets"),
     Row("GET", "/console/logout", "any-key", "clears the caller's own cookie"),
+    Row("GET", "/console/gedeeld", "any-key", "own shares only", declared=False),
 ]
 
 ROWS: list[Row] = (_API_READ + _API_WRITE + _API_OTHER + _API_OPEN

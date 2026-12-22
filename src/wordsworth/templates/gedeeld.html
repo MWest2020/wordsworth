@@ -1,0 +1,28 @@
+{% extends "base.html" %}{% block title %}gedeeld met mij — wordsworth{% endblock %}
+{% set page = 'gedeeld' %}
+{% block who %}{{ caller }}{% endblock %}
+{% block body %}
+<p class="eyebrow">Gedeeld met mij</p>
+<h1>Documenten gedeeld met {{ caller }}</h1>
+<p class="lede">Precies de documenten waarvoor jij de ontvanger bent van een
+actieve, niet-verlopen grant op dat ene document — niet de lijst, niet het
+corpus, niets anders.</p>
+
+{% if rows %}
+<div class="card" style="margin-top:22px">
+ <div class="panel-head"><span class="dot"></span><h3>Gedeeld</h3>
+   <span class="badge">{{ rows|length }} document{{ '' if rows|length == 1 else 'en' }}</span></div>
+ <table><thead><tr><th>document</th><th>verloopt</th></tr></thead>
+ <tbody>
+ {% for r in rows %}
+ <tr>
+  <td><a href="/console/documents/{{ r.document_id }}">{{ r.label }}</a></td>
+  <td class="state">{{ r.expires_at.strftime('%Y-%m-%d %H:%M') if r.expires_at else 'geen einddatum' }}</td>
+ </tr>
+ {% endfor %}
+ </tbody></table>
+</div>
+{% else %}
+<p class="empty">Er is niets gedeeld met {{ caller }}.</p>
+{% endif %}
+{% endblock %}

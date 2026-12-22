@@ -13,7 +13,7 @@ from inventory_app import (VALID_ID, call, full_app, ungated_ingest_app,
                            ungated_search_app)
 from route_inventory import ROWS, collect_routes
 
-REFUSED = ("corpus-read", "grant-read", "grant-admin", "delete")
+REFUSED = ("corpus-read", "grant-read", "grant-admin", "delete", "document-read")
 _ROUTES = collect_routes(full_app())
 
 

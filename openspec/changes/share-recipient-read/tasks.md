@@ -6,7 +6,7 @@ grant). Every refusal below is asserted as `ontvanger` or `derde`, never as
 `lezer`: the side that does not hold the key.
 
 ## 1. The decision
-- [ ] `auth.authorize_document_read(caller, allowed_labels, *, shared)`.
+- [x] `auth.authorize_document_read(caller, allowed_labels, *, shared)`.
       Proved by: a unit test of the truth table (on the list; off the list and
       shared; off the list and not shared; no caller and `shared=True`; empty
       list).

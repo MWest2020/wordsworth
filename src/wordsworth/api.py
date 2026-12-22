@@ -535,7 +535,8 @@ def create_app(
                                         _resolve_audit, embedder, identity,
                                         generator=generator,
                                         pdf_views=store is not None,
-                                        maintenance=gates.maintenance))
+                                        maintenance=gates.maintenance,
+                                        document_guard=gates.document_read))
         # Wat de browser van dit scherm mag maken: geen iframe (de Onthul-knop
         # is anders te clickjacken, met het auditspoor op naam van het
         # slachtoffer) en geen cross-site post (die kan het callerlabel van een
@@ -692,7 +693,7 @@ def create_app(
             @app.get("/documents/{document_id}/redacted.pdf",
                      summary="Redacted PDF: layout intact, PII gone from "
                              "pixels and text",
-                     tags=["read"], dependencies=[Depends(gates.corpus_read)])
+                     tags=["read"], dependencies=[Depends(gates.document_read)])
             def redacted_pdf(document_id: UUID) -> Response:
                 """The document's redacted PDF — rasterised, boxes painted
                 over every detected value, a typed label on each box, cached
