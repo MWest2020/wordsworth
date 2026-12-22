@@ -94,3 +94,9 @@ embedder keeps the last 32 short texts it embedded (a question, never a
 document) and answers that second call itself; a failed embedding is never
 kept, so it fails again the next time, as before.
 
+
+
+Ollama unloads a model five minutes after its last call by default; the next
+question then waited for the model to load (5 to 7 seconds, measured on
+2026-12-22). The embedder asks Ollama to keep the embedding model loaded for
+24 hours (`WORDSWORTH_EMBED_KEEP_ALIVE`); the language model is not affected.

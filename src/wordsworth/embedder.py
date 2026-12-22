@@ -9,6 +9,7 @@ from __future__ import annotations
 import hashlib
 import http.client
 import json
+import os
 import threading
 import urllib.error
 from collections import OrderedDict
@@ -61,6 +62,14 @@ class OllamaEmbedder:
     RECENT_MAX = 32
     RECENT_MAX_CHARS = 1000
 
+    #: How long Ollama keeps the embedding model loaded after a call (#621).
+    #: Ollama's own default is five minutes; after a longer pause the next
+    #: question paid the model load, 5-7 s measured on 2026-12-22 in
+    #: production. Only the embedding model (1.2 GB) is kept; the generator
+    #: is not touched. `WORDSWORTH_EMBED_KEEP_ALIVE` overrides it (Ollama's
+    #: duration syntax, e.g. "5m"; "0" unloads at once).
+    KEEP_ALIVE = os.environ.get("WORDSWORTH_EMBED_KEEP_ALIVE", "24h")
+
     def __init__(self, url: str, model: str, dim: int):
         self.url = url.rstrip("/")
         self.model = model
@@ -95,7 +104,8 @@ class OllamaEmbedder:
             if known is not None:
                 vectors.append(list(known))
                 continue
-            payload = json.dumps({"model": self.model, "prompt": text}).encode()
+            payload = json.dumps({"model": self.model, "prompt": text,
+                                  "keep_alive": self.KEEP_ALIVE}).encode()
             req = urllib.request.Request(
                 f"{self.url}/api/embeddings", data=payload,
                 headers={"Content-Type": "application/json"},

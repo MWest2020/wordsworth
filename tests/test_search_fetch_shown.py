@@ -155,3 +155,15 @@ def test_long_texts_and_overflow_are_not_kept(monkeypatch):
         e.embed([f"q{i}"])
     e.embed(["q0"])                          # evicted: the oldest went first
     assert calls.count("q0") == 2
+
+
+def test_the_embedding_model_is_kept_loaded(monkeypatch):
+    sent = []
+
+    def urlopen(req, timeout=None):
+        sent.append(json.loads(req.data))
+        return _Resp(json.dumps({"embedding": [0.5, 0.25]}).encode())
+
+    monkeypatch.setattr(embedder_mod.urllib.request, "urlopen", urlopen)
+    OllamaEmbedder("http://ollama", "bge-m3", 2).embed(["vraag"])
+    assert sent[0]["keep_alive"] == OllamaEmbedder.KEEP_ALIVE == "24h"
