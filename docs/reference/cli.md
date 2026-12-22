@@ -406,6 +406,41 @@ printed line says so with `"wrote": false`:
 A usage error (for example `on` without `--actor`) exits 2 and writes
 nothing.
 
+## `wordsworth-cutover-copy`
+
+Copies wordsworth's key state into the key service's database and verifies
+it (`key-service-cutover-copy`). Nothing switches: wordsworth keeps every
+in-process driver, and `WORDSWORTH_KEY_OPERATIONS=service` keeps refusing
+to start. Run where both databases and both OpenBao tokens are reachable —
+see [the key-service how-to](../how-to/key-service.md#copying-wordsworths-key-state)
+for the runbook.
+
+```bash
+wordsworth-cutover-copy rehearse --actor <who>  # always rolled back; no maintenance needed
+wordsworth-cutover-copy copy --actor <who>      # commits only if every check passes
+wordsworth-cutover-copy verify                  # the same checks, read-only, no --actor
+```
+
+Settings read: `WORDSWORTH_DATABASE_URL`, wordsworth's OpenBao settings and
+object-store settings, for wordsworth's side; `KEYSERVICE_DATABASE_URL`,
+`KEYSERVICE_OPENBAO_URL`, `KEYSERVICE_OPENBAO_TOKEN`, `KEYSERVICE_TRANSIT_KEK`
+for the service's.
+
+Exit codes:
+
+| Exit | Meaning |
+|---|---|
+| 0 | every check passed (and `copy` committed) |
+| 1 | a check failed, or (for `copy`) the final commit failed after the service's succeeded |
+| 2 | refused before copying: a setting missing, the service pointed at wordsworth's own database, maintenance off (`copy` only), a copied service table not empty, or a usage error |
+
+The JSON report on stdout: `mode`, `checks` (`checked`/`failed` per check —
+`counts`, `vault`, `mappings`, `originals`, `domains`, `registry`),
+`failed_checks`, `unsealed_key_rows`, the `tables` copied with their counts
+(`copy`/`rehearse` only), and `committed` (`true` only for a successful
+`copy`). Nothing else is printed — no value, token or key, on success or on
+a refusal or a failed check.
+
 ## `wordsworth-release-deleted-keys`
 
 Releases the `object_key` of documents deleted before
