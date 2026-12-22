@@ -1,6 +1,6 @@
 ---
 status: current
-last_reviewed: 2026-11-28
+last_reviewed: 2026-12-22
 ---
 
 # Lock order
@@ -38,6 +38,14 @@ rows the change itself writes (the grant, role or dossier row, or the
 mapping rows a rotation re-encrypts). No transaction takes it together with
 the document chain lock (4771). A writer that would need both is a finding
 to settle on this page first, not an order to improvise.
+
+`shares.revoke` (console-share-service) locks the share's `grants` rows `FOR
+UPDATE` before revoking any of them -- before the first `grant_revoked`
+record, and so before lock 4772. Two revokes of the same share at once
+therefore wait on the row lock, not on each other's audit write: the second
+waits for the first's commit, then finds every row already revoked and
+writes no event, so the stream holds exactly one `grant_revoked` per grant,
+never two.
 
 ## What follows from it
 
