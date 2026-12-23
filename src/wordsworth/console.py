@@ -177,8 +177,9 @@ def build_router(session_factory, keys: dict[str, str],
     # Mounts only where a grant store exists, like `POST /grants`: a share
     # cannot be issued without one (console-share).
     if grant_store_for is not None:
-        console_share.mount(router, session_factory, TEMPLATES, _mag_beheren,
-                            _caller, grant_store_for, audit, search_index,
+        console_share.mount(router, session_factory, TEMPLATES,
+                            admin_guard or _mag_beheren, _caller,
+                            grant_store_for, audit, search_index,
                             maintenance=maintenance)
 
     @router.get("/combinations", response_class=HTMLResponse,

@@ -4,10 +4,12 @@ or a dossier, through the same gate, issue function and audit as
 `POST /grants` (`shares.share`, `shares.revoke` -- `console-share-service`).
 This module adds no widening of its own; see design.md "Decisions".
 
-Every route calls `guard` first, the same `gates.grant_admin` the API's
-grant routes call. `grant_store_for` and `audit` are the session-scoped
-helpers `api.py` already resolves for `POST /grants`; this reuses them
-rather than deciding "factory or singleton" a second time.
+Every route declares `guard` as a dependency, the same `gates.grant_admin`
+the API's grant routes call, so it runs before FastAPI validates the form:
+a non-issuer gets 403 for an empty POST as for a full one, never 422 (#645).
+`grant_store_for` and `audit` are the session-scoped helpers `api.py` already
+resolves for `POST /grants`; this reuses them rather than deciding "factory or
+singleton" a second time.
 """
 from __future__ import annotations
 
@@ -79,9 +81,12 @@ def _documents(session, ids: list[str]) -> list[dict]:
 
 def mount(router, session_factory, TEMPLATES, guard, caller, grant_store_for,
          audit, search_index, maintenance=None) -> None:
-    gated = (dict(dependencies=[Depends(maintenance)],
+    issuer = [Depends(guard)]
+    # Maintenance first, as before. `console.py` hands the `Gate` itself where
+    # there is one, so GateFirst runs the issuer check before the body is read.
+    gated = (dict(dependencies=[Depends(maintenance), *issuer],
                   route_class_override=read_gate.GateFirst)
-             if maintenance is not None else {})
+             if maintenance is not None else dict(dependencies=issuer))
 
     def _form(request, document, topic, dossier, fout=""):
         """The form, with a preview of what it would share. A scope or index
@@ -104,17 +109,16 @@ def mount(router, session_factory, TEMPLATES, guard, caller, grant_store_for,
                 "roles": _active_roles(session), "caller": caller(request)},
                 status_code=status_code)
 
-    @router.get("/share", response_class=HTMLResponse, include_in_schema=False)
+    @router.get("/share", response_class=HTMLResponse, include_in_schema=False,
+                dependencies=issuer)
     def share_form(request: Request, document: str = "", topic: str = "",
                    dossier: str = ""):
-        guard(request)
         return _form(request, document, topic, dossier)
 
     def share_post(request: Request, recipient: str = Form(...),
                    document: str = Form(""), topic: str = Form(""),
                    dossier: str = Form(""), ppl: str = Form(""),
                    role: str = Form(""), expires_days: str = Form("")):
-        guard(request)
         try:
             days = int(expires_days) if expires_days.strip() else DEFAULT_DAYS
             if days < 1:
@@ -153,18 +157,17 @@ def mount(router, session_factory, TEMPLATES, guard, caller, grant_store_for,
     router.add_api_route("/share", share_post, methods=["POST"],
                          include_in_schema=False, **gated)
 
-    @router.get("/shares", response_class=HTMLResponse, include_in_schema=False)
+    @router.get("/shares", response_class=HTMLResponse, include_in_schema=False,
+                dependencies=issuer)
     def shares_list(request: Request):
-        guard(request)
         with session_factory() as session:
             rows, total = share_reads.listing(session)
         return TEMPLATES.TemplateResponse(request, "shares.html", {
             "rows": rows, "total": total, "caller": caller(request)})
 
     @router.get("/shares/{share_id}", response_class=HTMLResponse,
-                include_in_schema=False)
+                include_in_schema=False, dependencies=issuer)
     def share_page(request: Request, share_id: str):
-        guard(request)
         with session_factory() as session:
             found = share_reads.get(session, share_id)
             if found is None:
@@ -174,7 +177,6 @@ def mount(router, session_factory, TEMPLATES, guard, caller, grant_store_for,
             **found, "documents": documents, "caller": caller(request)})
 
     def revoke_post(request: Request, share_id: str):
-        guard(request)
         with session_factory() as session:
             try:
                 revoke_share(session, grant_store_for(session), audit(session),
