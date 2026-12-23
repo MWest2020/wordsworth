@@ -77,7 +77,7 @@ task here proves the console on top of that service.
 - [x] No file over 200 lines is new, and `grants.py` is unchanged. Proved by:
       `wc -l` and the diff in the PR.
 
-- [ ] The console spec's Purpose is edited when this change is archived ("it
+- [x] The console spec's Purpose is edited when this change is archived ("it
       cannot issue a grant" becomes "it issues grants only through the gate,
       function and audit of `POST /grants`"). Proved by: the archive PR's diff.
 
