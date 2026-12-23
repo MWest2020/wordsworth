@@ -1,5 +1,44 @@
 # Design: console-share
 
+## Amended 2026-12-23, after the architect's FAIL
+
+The service is on main and archived. No decision changes. Where this section
+and the text below disagree, this section wins.
+
+1. **No grants delta.** `console-share-service` archived the share
+   requirements into `openspec/specs/grants/spec.md`. This change adds console
+   requirements only; what only the console guarantees (PPL 0 and 30 days by
+   default, issuer-only share and revoke, no role that gives the right) is in
+   its console delta.
+2. **The two reads are built here.** The service left out `listing` and `get`
+   because they belong to the console pages. They go in a new module,
+   `share_reads.py`, under 200 lines; `shares.py` is not changed:
+
+   ```
+   listing(session) -> list[dict]
+   get(session, share_id) -> Share | None
+   ```
+
+   Both only read `grants` rows with a `share_id`: no lock, no write, no
+   commit. Recipient, sharer (`actor`), dates, level or role and status are
+   columns of those rows. `get` returns `None` for an unknown share id, which
+   the page answers with 404; `shares.ShareNotFound` from a revoke is the same
+   404. Rejected: adding the reads to `shares.py` (the service's file stays as
+   built and reviewed); querying from `console_share.py` (the page module
+   would not stay under 200 lines).
+3. **One way to the grant store.** `api.py` gets one helper that resolves the
+   grant store for a session (factory, else the injected store). The console
+   mount and the API routes both use it. It has to be defined before the
+   console mount: today `_grant_store` sits inside the grant-admin block,
+   after it. Rejected: a second copy of that choice for the console.
+4. **Two refusals that look alike.** An unreachable index raises
+   `SearchUnavailable`, which `shares.share` does not catch: the console's 503
+   page. No index configured is a `share_scope.ScopeError` that `shares.share`
+   re-raises as `ShareError`: an ordinary refusal, not that page. Each is
+   tested on its own.
+5. **One run.** If the build gets long, it is finished; the change is not
+   split again.
+
 ## Amended 2026-12-22, split: the service moved out
 
 This change is the console layer. The sections "Storage", "`shares.py`"
@@ -125,9 +164,10 @@ cannot be revoked as one.
 share(session, store, key_audit, scope, recipient, *, ppl=None, role=None,
       expires_at, actor, index=None) -> Share
 revoke(session, store, key_audit, share_id, actor) -> int
-listing(session) -> list[dict]
-get(session, share_id) -> Share | None
 ```
+
+The two reads, `listing` and `get`, are not in `shares.py`: see "Amended
+2026-12-23".
 
 **Scope to documents.** `scope` is a kind (`document`, `topic`, `dossier`) and
 an id. The documents are the live ones, by the console's one hiding rule
@@ -207,8 +247,8 @@ other in force. No de-duplication: two shares are two decisions.
 | `POST /console/shares/{share_id}/revoke` | revokes, then 303 back |
 
 All five call the guard first. The share routes mount only where a grant store
-is configured, as `POST /grants` does; `api.py` passes the store factory and
-the guard to `build_router`.
+is configured, as `POST /grants` does; `api.py` passes the grant-store helper
+("Amended 2026-12-23") and the guard to `build_router`.
 
 `/console/shares` shows the 200 most recently issued shares and says how many
 there are in all, like the document list (`console_list.CAP`).
@@ -265,18 +305,21 @@ only through the gate, function and audit of `POST /grants`.
 
 | File | Lines now | Change |
 |---|---|---|
-| `shares.py` | new | under 200; if scope selection does not fit, it moves to its own module |
+| `shares.py` | 138 | none |
+| `share_scope.py` | 111 | none |
+| `share_reads.py` | new | under 200: `listing`, `get` |
 | `console_share.py` | new | under 200 |
-| `grants.py` | 359 | none |
-| `auth.py` | 167 | none |
-| `models.py` | 407 | + the column on `GrantRecord` |
-| `db.py` | 205 | + one line in `_COLUMNS` |
-| `api.py` | 2009 | `_may_issue`, two arguments to `build_router`, and the second text in the 403 handler |
-| `console.py` | 233 (smaller after `share-recipient-read`) | one `mount` call and its parameters; `may_issue` handed on to the three page modules |
+| `grants.py` | 382 | none |
+| `auth.py` | 193 | none |
+| `models.py` | 431 | none |
+| `db_migrations.py` | 85 | none |
+| `read_gate.py` | 185 | `Gate.allows`; stays under 200 |
+| `api.py` | 2051 | the grant-store helper, the arguments to `build_router`, and the second text in the 403 handler |
+| `console.py` | 213 | one `mount` call and its parameters; `may_issue` handed on to the three page modules |
 | `console_dossier.py` | 135 | `may_issue` in `mount`, one boolean to the template |
 | `console_topics.py` | 156 | the same |
-| `console_document.py` | new in `share-recipient-read` | the same |
+| `console_document.py` | 82 | the same |
 | `templates/` | | `share.html`, `share_result.html`, `shares.html` new; a "Delen" link in `document.html`, `dossier.html`, `topics.html`; the issuer text in `geen_toegang.html` or a second template |
 
-The four files over 200 already are touched at call sites only. Tests go in
+Files already over 200 lines are touched at call sites only. Tests go in
 new files (`tests/test_console.py` is 518 lines).

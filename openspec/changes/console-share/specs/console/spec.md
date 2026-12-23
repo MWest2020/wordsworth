@@ -69,10 +69,12 @@ on the read list.
 All five share routes (`GET /console/share`, `POST /console/share`,
 `GET /console/shares`, `GET /console/shares/{share_id}`,
 `POST /console/shares/{share_id}/revoke`) SHALL be decided by the issuer gate
-of `POST /grants` and by nothing else; no role SHALL give the right to share.
-"Delen" SHALL be offered by asking that same gate. A refused caller SHALL get
-403 and no grant and no audit event SHALL come into being. While maintenance
-is on, the two POSTs SHALL answer 503 and issue or revoke nothing.
+of `POST /grants` and by nothing else: with caller authentication on, the
+labels the deployment names as issuers. Sharing and revoking a share SHALL
+both be issuer-only; no role SHALL give the right to share. "Delen" SHALL be
+offered by asking that same gate. A refused caller SHALL get 403, and no grant
+and no audit event SHALL come into being. While maintenance is on, the two
+POSTs SHALL answer 503 and issue or revoke nothing.
 
 #### Scenario: A reader or beheerder who is not an issuer is refused
 
@@ -81,10 +83,38 @@ is on, the two POSTs SHALL answer 503 and issue or revoke nothing.
 - **THEN** the answer is 403, no grant exists and the audit stream gained no
   event
 
+#### Scenario: A non-issuer cannot revoke a share
+
+- **WHEN** a logged-in caller who is not an issuer label revokes a share
+- **THEN** the answer is 403, every grant of the share is still active and the
+  audit stream gained no event
+
 #### Scenario: Maintenance pauses sharing
 
 - **WHEN** maintenance is on and an issuer posts a share or a revoke
 - **THEN** the answer is 503 and no grant or event is written
+
+### Requirement: A share from the console defaults to the least
+
+A share made from the console SHALL default to privacy protection level 0 and
+to an expiry 30 days from the moment of sharing. The form SHALL NOT offer a
+share without an expiry.
+
+#### Scenario: Only a recipient is named
+
+- **WHEN** an issuer posts the share form for a document and fills in only the
+  recipient
+- **THEN** the grant allows no types and expires 30 days later
+
+### Requirement: An unknown share is not found
+
+The page of a share and its revoke SHALL answer 404 to an issuer for a share
+id that no grant carries, and SHALL write nothing.
+
+#### Scenario: An unknown share id
+
+- **WHEN** an issuer requests or revokes a share id that no grant carries
+- **THEN** the answer is 404 and the audit stream gained no event
 
 ### Requirement: Share pages name a document by its hash, never its filename
 

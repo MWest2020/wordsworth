@@ -86,7 +86,19 @@ to `console-share-service`. The decisions do not change. The builder's failure
 is a size problem, not a finding against the design; no separate finding was
 named, so none is folded into tasks.md.
 
-Open question: none.
+## Amended 2026-12-23, after the architect's FAIL
+
+The service half is on main and archived, so this change no longer carries a
+grants delta; what only the console guarantees is in its console delta. It
+builds the two reads the service left to the console pages (listing the shares
+and getting one), resolves the grant store in one place, and tests an
+unreachable index and a missing index as two paths. The decisions do not
+change. The change is not split again.
+
+Open question: the design says what posting a topic share shows when the index
+cannot be reached, not what opening the topic share form shows then, although
+the form states the number of live documents, which for a topic is read from
+the index.
 
 ## Out of scope
 
