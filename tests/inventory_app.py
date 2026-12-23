@@ -168,6 +168,7 @@ BODIES = {
     ("POST", "/console/roles/switch"): {"data": {"name": "x", "aan": "true"}},
     ("POST", "/console/group-roles"): {"data": {"group": "x", "role": "x"}},
     ("POST", "/console/group-roles/delete"): {"data": {"group": "x", "role": "x"}},
+    ("POST", "/console/share"): {"data": {"document": VALID_ID, "recipient": "x"}},
 }
 
 

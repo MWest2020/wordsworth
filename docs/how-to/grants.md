@@ -1,6 +1,6 @@
 ---
 status: draft
-last_reviewed: 2026-12-22
+last_reviewed: 2026-12-23
 ---
 
 # Runbook: reveal grants
@@ -287,9 +287,37 @@ in one transaction (the grants, their events and the `share_id` commit
 together or not at all); `shares.revoke` revokes every active grant of a
 share, one `grant_revoked` event each, idempotently.
 
-There is no console route or page for this yet -- that is `console-share`.
-This is only the function and the column; who may call it is decided by
-whatever route calls it.
+## Sharing from the console (`console-share`)
+
+"Delen" appears on a document, a topic and a dossier page, for the same
+circle as above and nobody else: a caller is offered the link, and may reach
+the route at all, only when `WORDSWORTH_GRANT_ISSUER_LABELS` names him. The
+`beheerder` role does not give the right to share, same as it does not give
+the right to issue a grant over the API.
+
+| Route | Does |
+|---|---|
+| `GET /console/share?document=<id>` / `?topic=<id>` / `?dossier=<name>` | the form: what is shared, and how many live documents |
+| `POST /console/share` | issues; 303 to the result page |
+| `GET /console/shares` | the 200 most recently issued shares, and the total |
+| `GET /console/shares/{share_id}` | the result page, also the page of an existing share |
+| `POST /console/shares/{share_id}/revoke` | revokes every active grant of the share |
+
+The form defaults the level to **PPL 0** and the expiry to **30 days**; there
+is no "never" option. A share is a snapshot of the documents live at that
+moment -- a document that joins the dossier or topic afterwards is not
+shared, and the scope itself (which dossier, which topic) is not stored,
+only the grants it produced. Sharing a topic reads the search index to find
+its members; without one configured that is a refusal (the form again, with
+its message); an unreachable index is a 503 page instead, and nothing is
+issued either way.
+
+No page of this flow -- the form, the result page, the list, or a refusal --
+names a document by its filename: every one uses `document <hash8>`
+(`shared_documents.neutral_label`), the same as a share-only reader sees. A
+caller who may read the corpus but holds no issuer label gets a 403 page
+that says so, not the corpus-read-list page -- those are two different
+rights, and the text must not suggest otherwise.
 
 `shares.share` refuses before writing anything, each with its own message
 that never names a document by raw UUID or filename (`document <hash8>`,

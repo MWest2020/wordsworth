@@ -1,0 +1,44 @@
+{% extends "base.html" %}{% block title %}delen — wordsworth{% endblock %}
+{% block who %}{{ caller }}{% endblock %}
+{% block body %}
+<p class="eyebrow">Delen</p>
+<h1>Delen met een collega</h1>
+{% if label %}
+<p class="lede">Je deelt <b>{{ label }}</b> — {{ count }} document{{ '' if count == 1 else 'en' }}.
+Dit is een momentopname: een document dat later bij dit dossier of onderwerp komt,
+wordt niet vanzelf meegedeeld.</p>
+{% endif %}
+
+{% if fout %}<p class="fout" style="margin-top:12px">{{ fout }}</p>{% endif %}
+
+{% if label %}
+<form method="post" action="/console/share" class="card pad" style="margin-top:20px">
+ <input type="hidden" name="document" value="{{ document }}">
+ <input type="hidden" name="topic" value="{{ topic }}">
+ <input type="hidden" name="dossier" value="{{ dossier }}">
+ <div class="field"><label for="recipient">Ontvanger (de naam waaronder hij inlogt)</label>
+ <input type="text" id="recipient" name="recipient" required></div>
+ <div class="field"><label for="ppl">Niveau (PPL)</label>
+ <select id="ppl" name="ppl" style="font:inherit; font-size:.95rem; padding:11px 12px;
+   border:1px solid var(--line); border-radius:10px; background:var(--surface); color:var(--ink)">
+  <option value="0" selected>0 — alleen placeholders</option>
+  <option value="1">1 — gewone persoonsgegevens</option>
+  <option value="2">2 — bijzondere categorieën</option>
+  <option value="3">3 — alles, inclusief strafrechtelijk</option>
+ </select></div>
+ {% if roles %}
+ <div class="field"><label for="role">Of een rol in plaats van een niveau</label>
+ <select id="role" name="role" style="font:inherit; font-size:.95rem; padding:11px 12px;
+   border:1px solid var(--line); border-radius:10px; background:var(--surface); color:var(--ink)">
+  <option value="" selected>— geen —</option>
+  {% for r in roles %}<option value="{{ r }}">{{ r }}</option>{% endfor %}
+ </select></div>
+ {% endif %}
+ <div class="field"><label for="expires_days">Geldig (dagen)</label>
+ <input type="text" id="expires_days" name="expires_days" value="30" style="max-width:8rem"></div>
+ <button class="btn" type="submit">Delen</button>
+ <p class="note" style="margin-top:10px">Er is altijd een einddatum: delen zonder
+ vervaldatum biedt dit formulier niet aan.</p>
+</form>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,47 @@
+{% extends "base.html" %}{% block title %}share — wordsworth{% endblock %}
+{% block who %}{{ caller }}{% endblock %}
+{% block body %}
+<p class="eyebrow">Share</p>
+<h1>Gedeeld met {{ recipient }}</h1>
+<p class="lede">{{ recipient }} moet onder precies die naam inloggen om de
+onderstaande links te kunnen openen, en vindt ze ook terug onder
+<a href="/console/gedeeld">gedeeld met mij</a>. Een niveau boven PPL 0 onthult
+{{ recipient }} vanaf de documentpagina, onder zijn eigen login.</p>
+
+<div class="card" style="margin-top:20px">
+ <div class="panel-head"><span class="dot"></span><h3>Deze share</h3></div>
+ <table><tbody>
+  <tr><td style="width:12rem">ontvanger</td><td>{{ recipient }}</td></tr>
+  <tr><td>gedeeld door</td><td>{{ actor }}</td></tr>
+  <tr><td>sinds</td><td class="state">{{ created_at.strftime('%Y-%m-%d %H:%M') }}</td></tr>
+  <tr><td>verloopt</td>
+      <td class="state">{{ expires_at.strftime('%Y-%m-%d %H:%M') if expires_at else 'geen einddatum' }}</td></tr>
+  <tr><td>niveau</td><td>{{ 'PPL ' ~ ppl if ppl is not none else 'rol ' ~ role }}</td></tr>
+  <tr><td>grants</td><td>{{ active }} actief{% if revoked %} · {{ revoked }} ingetrokken{% endif %}</td></tr>
+ </tbody></table>
+</div>
+
+<div class="card" style="margin-top:18px">
+ <div class="panel-head"><span class="dot"></span><h3>Documenten</h3>
+   <span class="badge">{{ documents|length }}</span></div>
+ <table><thead><tr><th>document</th><th></th></tr></thead>
+ <tbody>
+ {% for d in documents %}
+ <tr>
+  <td><a href="/console/documents/{{ d.id }}">{{ d.label }}</a></td>
+  <td style="text-align:right">{% if d.has_pdf %}
+   <a class="btn" href="/documents/{{ d.id }}/redacted.pdf" target="_blank" rel="noopener">Gelakte PDF</a>
+   {% else %}<span class="note">nog geen gelakte PDF</span>{% endif %}</td>
+ </tr>
+ {% endfor %}
+ </tbody></table>
+</div>
+
+{% if active %}
+<form method="post" action="/console/shares/{{ share_id }}/revoke" style="margin-top:18px">
+ <button class="btn" type="submit">Deze share intrekken</button>
+</form>
+{% else %}
+<p class="empty" style="margin-top:18px">Deze share is ingetrokken.</p>
+{% endif %}
+{% endblock %}

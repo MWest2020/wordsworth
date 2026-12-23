@@ -49,7 +49,9 @@ indeling ván een dossier, niet iets dat eroverheen loopt.</p>
   <td>{% if kan_labelen %}<form method="post" action="/console/topics/{{ t.id }}/label">
    <input type="hidden" name="dossier" value="{{ dossier }}">
    <button class="btn" type="submit">{{ 'Opnieuw labelen' if t.llm_label else 'Label schrijven' }}</button>
-  </form>{% else %}<span class="note">geen taalmodel</span>{% endif %}</td>
+  </form>{% else %}<span class="note">geen taalmodel</span>{% endif %}
+  {% if may_issue %}<a class="btn" style="font-size:.7rem; padding:4px 10px; margin-left:6px"
+    href="/console/share?topic={{ t.id }}">Delen</a>{% endif %}</td>
  </tr>
  {% endfor %}
  </tbody></table>

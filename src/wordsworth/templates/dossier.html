@@ -4,7 +4,9 @@
 {% block who %}{{ caller }}{% endblock %}
 {% block body %}
 <p class="eyebrow">Dossier</p>
-<h1>{{ dossier }}</h1>
+<h1>{{ dossier }}
+{% if may_issue %}<a class="btn" style="font-size:.7rem; padding:4px 10px; vertical-align:middle"
+  href="/console/share?dossier={{ dossier|urlencode }}">Delen</a>{% endif %}</h1>
 <p class="lede">{{ live }} document{{ '' if live == 1 else 'en' }} in dit dossier.
 Stel een vraag, kies een onderwerp of open een document.</p>
 

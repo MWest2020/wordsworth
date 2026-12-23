@@ -28,13 +28,16 @@ class Gate:
     def __init__(self, name: str, detail: str,
                 allowed: Callable[[str | None], bool]) -> None:
         self.name = name
-        self._detail = detail
+        self.detail = detail
         self._allowed = allowed
 
-    def __call__(self, request: Request) -> None:
+    def allows(self, request: Request) -> bool:
         caller = getattr(request.state, "caller", None)
-        if not self._allowed(caller):
-            raise HTTPException(status_code=403, detail=self._detail)
+        return self._allowed(caller)
+
+    def __call__(self, request: Request) -> None:
+        if not self.allows(request):
+            raise HTTPException(status_code=403, detail=self.detail)
 
 
 def corpus_read(labels: list[str]) -> Gate:
