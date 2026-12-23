@@ -46,14 +46,15 @@ task here proves the console on top of that service.
 - [x] The result page links the document page for every document and the
       redacted PDF only where a box map exists. Proved by: a test with one
       document with and one without a `BoxMap` row.
-- [ ] The recipient can open what the result page lists. Proved by: a test
+- [x] The recipient can open what the result page lists. Proved by: a test
       that shares a dossier, collects the links from the result page and
       requests each **as the recipient** (not on the corpus-read list): 200;
       and after revoke: 403. This test fails without `share-recipient-read`.
-      Not written this run -- `share-recipient-read`'s own suite
-      (`tests/test_console_shared.py`) proves the recipient's door opens for
-      an ordinary grant, but no test here issues a share and opens its links
-      as the recipient end to end.
+      `tests/test_console_share_recipient.py`: one processed document (box
+      map, so its redacted PDF is linked) and one without; three links, each
+      200 as `ontvanger`, each 403 after revoke. With
+      `DocumentReadGate`'s share check forced to `False` it fails at the
+      first link (403), as it should.
 - [x] Index down: 503 as an HTML page (the form, the message, the input
       kept), nothing issued. Proved by: a console test with
       `Accept: text/html` asserting the status, the content type and the
@@ -81,11 +82,11 @@ task here proves the console on top of that service.
       function and audit of `POST /grants`"). Proved by: the archive PR's diff.
 
 ## 4. Docs
-- [ ] `docs/how-to/grants.md`: sharing from the console, who may (issuer
+- [x] `docs/how-to/grants.md`: sharing from the console, who may (issuer
       labels), defaults, that a share is a snapshot, revoking, the index for a
       topic. Front matter `status`, `last_reviewed`. Proved by: the file in the
       PR diff with both front matter keys set.
-- [ ] `docs/reference/architecture.md` (the paragraph at "four console role
+- [x] `docs/reference/architecture.md` (the paragraph at "four console role
       writes" that lists the writes paused under maintenance): add
       `POST /console/share` and `POST /console/shares/{share_id}/revoke`.
       Proved by: the file in the PR diff, and the route inventory test green.
@@ -94,12 +95,20 @@ task here proves the console on top of that service.
 
 In a real browser with two profiles (`mark`, `gast`), not with curl alone:
 the share form and the revoke button are form POSTs (#437 is closed).
-- [ ] In the harness (`tools/demo/serve_local.py --reset`), in a browser
+- [x] In the harness (`tools/demo/serve_local.py --reset`), in a browser
       session as `mark`: share the demo dossier with `gast` at PPL 1 (28
       grants: the two deleted letters and the superseded scan get none). As
       `gast`: open one link from the result page (200), open
       `/console/gedeeld` (28 rows), `/console/share?dossier=…` (403). As
       `mark`: revoke. As `gast`: the same link (403). Proved by: the status
       codes and the two counts pasted in the PR.
-- [ ] `/security-review` on the diff, clean or every finding answered in the
+      Done 2026-12-23, once with curl and once in headless Chromium with two
+      separate browser contexts (memory-capped), clicking "Delen" on the
+      dossier page and the revoke button: form "28 documenten"; result page
+      28 actief, 28 document links, 28 PDF links; `gast` document link 200,
+      redacted PDF 200 (`%PDF-`), `/console/gedeeld` 28 rows,
+      `/console/share?dossier=…` 403, result page 403, revoke POST 403;
+      after `mark` revokes: 0 actief · 28 ingetrokken, the same link 403, the
+      PDF 403, `/console/gedeeld` 0 rows.
+- [x] `/security-review` on the diff, clean or every finding answered in the
       PR.
