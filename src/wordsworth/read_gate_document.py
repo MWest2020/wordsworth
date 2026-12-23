@@ -48,7 +48,7 @@ class DocumentReadGate(Gate):
                 shared = shared_documents.is_shared(
                     session, caller, document_id, shared_documents._now())
         if not authorize_document_read(caller, self._labels, shared=shared):
-            raise HTTPException(status_code=403, detail=self._detail)
+            raise HTTPException(status_code=403, detail=self.detail)
         request.state.shared_only = True
 
 

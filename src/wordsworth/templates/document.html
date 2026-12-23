@@ -2,7 +2,9 @@
 {% set page = 'documents' %}
 {% block body %}
 <p class="eyebrow">Document</p>
-<h1>{{ key or id }}</h1>
+<h1>{{ key or id }}
+{% if may_issue %}<a class="btn" style="font-size:.7rem; padding:4px 10px; vertical-align:middle"
+  href="/console/share?document={{ id }}">Delen</a>{% endif %}</h1>
 <p class="lede"><span class="state">{{ state }}</span>
   {% for t, n in counts %}<span class="pill"><b>{{ t }}</b> {{ n }}</span>{% else %}geen PII aangetroffen{% endfor %}</p>
 
@@ -116,9 +118,7 @@ gewoon bij en wordt geweigerd — dát is de demonstratie.</p>
 </div>
 {% else %}
 <p class="empty">Geen actieve grants voor dit document{% if revoked %}
-({{ revoked }} ingetrokken, die gelden niet meer){% endif %}. De console mag er zelf geen
-uitgeven — dat recht ligt bij de issuer-labels. Uitgeven gaat via
-<code>POST /grants</code> met een sleutel die dat mag.</p>
+({{ revoked }} ingetrokken, die gelden niet meer){% endif %}.</p>
 {% endif %}
 
 {% if not shared_only %}

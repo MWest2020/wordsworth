@@ -38,6 +38,9 @@ MAIN = {
     ("POST", "/console/group-roles"): 403, ("POST", "/console/group-roles/delete"): 403,
     ("POST", "/console/login"): 422, ("GET", "/console/static"): 307,
     ("GET", "/console/logout"): 303,
+    ("GET", "/console/share"): 403, ("POST", "/console/share"): 403,
+    ("GET", "/console/shares"): 403, ("GET", "/console/shares/{share_id}"): 403,
+    ("POST", "/console/shares/{share_id}/revoke"): 403,
 }
 #: Where this change answers differently from main, on purpose: a dataset run
 #: is a token lookup and takes the grant-issue right, whatever the read list

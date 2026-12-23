@@ -122,6 +122,16 @@ _CONSOLE_OTHER = [
         declared=False, paused=True),
     Row("POST", "/console/group-roles/delete", "grant-admin", "ontkoppel",
         declared=False, paused=True),
+    Row("GET", "/console/share", "grant-admin", "the share form",
+        declared=False),
+    Row("POST", "/console/share", "grant-admin", "issues grants", declared=False,
+        paused=True),
+    Row("GET", "/console/shares", "grant-admin", "the shares list",
+        declared=False),
+    Row("GET", "/console/shares/{share_id}", "grant-admin", "one share's page",
+        declared=False),
+    Row("POST", "/console/shares/{share_id}/revoke", "grant-admin",
+        "revokes its grants", declared=False, paused=True),
 ]
 _CONSOLE_OPEN = [
     Row("GET", "/console/login", "open", "nobody can bring a key here"),
