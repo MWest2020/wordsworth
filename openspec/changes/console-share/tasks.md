@@ -8,6 +8,19 @@ scope selection, all-or-nothing, the refusals before a write) moved to
 `console-share-service`; the numbers below are kept so references hold. Every
 task here proves the console on top of that service.
 
+
+## 0. Amended 2026-12-23 (design.md, first section)
+- [ ] `share_reads.listing` and `share_reads.get` in a new module; `shares.py`
+      unchanged. Proved by: tests for both (grouping, counts, cap 200 with
+      201 shares, `None` for an unknown id) and `git diff --stat` showing no
+      change to `shares.py`.
+- [ ] One grant-store helper in `api.py`. Proved by: the diff.
+- [ ] The issuer refusal page and `gates.grant_admin.detail` tested together.
+- [ ] Topic without an index (refusal, 200) and with an unreachable index (503)
+      are two tests.
+- [ ] `tests/test_read_gate_reader.py` `MAIN` lists the five routes at 403;
+      `tests/test_console_demo.py` follows the removed sentence.
+
 ## 2. The gate
 - [ ] All five routes call `gates.grant_admin` (`read_gate`), which is
       `authorize_grant_issue`. Proved by: one parametrised test over the five
