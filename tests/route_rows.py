@@ -22,9 +22,10 @@ class Row:
     reason: str
     #: Whether the policy is declared on the route (`dependencies=[Depends(...)]`,
     #: visible to `read_gate.gate_of`) rather than called from the route's body.
-    #: Only corpus-read, grant-read and the one declared grant-admin row are;
-    #: the ten routes that keep calling `_guard_grant_admin` from their body are
-    #: not, and declaration is not meaningful for any other policy.
+    #: Only corpus-read, grant-read and the declared grant-admin rows (one API
+    #: route and the console's share routes, #645) are; the routes that keep
+    #: calling a grant-admin guard from their body are not, and declaration is
+    #: not meaningful for any other policy.
     declared: bool = True
     #: Whether the route also declares the maintenance gate (key-service-cutover-maintenance-gate).
     paused: bool = False
@@ -122,16 +123,13 @@ _CONSOLE_OTHER = [
         declared=False, paused=True),
     Row("POST", "/console/group-roles/delete", "grant-admin", "ontkoppel",
         declared=False, paused=True),
-    Row("GET", "/console/share", "grant-admin", "the share form",
-        declared=False),
-    Row("POST", "/console/share", "grant-admin", "issues grants", declared=False,
-        paused=True),
-    Row("GET", "/console/shares", "grant-admin", "the shares list",
-        declared=False),
-    Row("GET", "/console/shares/{share_id}", "grant-admin", "one share's page",
-        declared=False),
+    # Declared since #645: the issuer check runs before the form is validated.
+    Row("GET", "/console/share", "grant-admin", "the share form"),
+    Row("POST", "/console/share", "grant-admin", "issues grants", paused=True),
+    Row("GET", "/console/shares", "grant-admin", "the shares list"),
+    Row("GET", "/console/shares/{share_id}", "grant-admin", "one share's page"),
     Row("POST", "/console/shares/{share_id}/revoke", "grant-admin",
-        "revokes its grants", declared=False, paused=True),
+        "revokes its grants", paused=True),
 ]
 _CONSOLE_OPEN = [
     Row("GET", "/console/login", "open", "nobody can bring a key here"),

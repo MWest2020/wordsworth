@@ -293,7 +293,10 @@ share, one `grant_revoked` event each, idempotently.
 circle as above and nobody else: a caller is offered the link, and may reach
 the route at all, only when `WORDSWORTH_GRANT_ISSUER_LABELS` names him. The
 `beheerder` role does not give the right to share, same as it does not give
-the right to issue a grant over the API.
+the right to issue a grant over the API. The check is declared on every one of
+these routes, so it runs before the form is read or validated: a caller
+without the right gets 403 for an empty POST as for a full one, never a 422
+that would tell him which fields the form wants (#645).
 
 | Route | Does |
 |---|---|
