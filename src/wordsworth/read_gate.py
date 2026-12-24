@@ -28,13 +28,16 @@ class Gate:
     def __init__(self, name: str, detail: str,
                 allowed: Callable[[str | None], bool]) -> None:
         self.name = name
-        self._detail = detail
+        self.detail = detail
         self._allowed = allowed
 
-    def __call__(self, request: Request) -> None:
+    def allows(self, request: Request) -> bool:
         caller = getattr(request.state, "caller", None)
-        if not self._allowed(caller):
-            raise HTTPException(status_code=403, detail=self._detail)
+        return self._allowed(caller)
+
+    def __call__(self, request: Request) -> None:
+        if not self.allows(request):
+            raise HTTPException(status_code=403, detail=self.detail)
 
 
 def corpus_read(labels: list[str]) -> Gate:
@@ -112,6 +115,7 @@ class Gates:
     corpus_read: Gate
     grant_read: Gate
     grant_admin: Gate
+    document_read: Gate
     delete: Callable[[Request, object], None]
     maintenance: Gate | None = None
 
@@ -163,10 +167,14 @@ def build(*, keys, identity, corpus_read_labels: list[str] | None,
 
         maintenance_gate = read_gate_maintenance.MaintenanceGate(session_factory)
 
+    from . import read_gate_document
+
     return Gates(auth_enabled=auth_enabled, corpus_read=corpus_read(readers),
                  grant_read=grant_read(readers, issuers, auth_enabled),
-                 grant_admin=grant_admin(issuers, auth_enabled), delete=delete,
-                 maintenance=maintenance_gate)
+                 grant_admin=grant_admin(issuers, auth_enabled),
+                 document_read=read_gate_document.DocumentReadGate(
+                     readers, session_factory),
+                 delete=delete, maintenance=maintenance_gate)
 
 
 def __getattr__(name: str):

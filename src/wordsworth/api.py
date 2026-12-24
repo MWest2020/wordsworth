@@ -508,6 +508,13 @@ def create_app(
             return key_provider_factory(session)
         return key_provider
 
+    def _grant_store_for(session: Session) -> GrantStore | None:
+        """The grant store for this session, chosen once: the factory when
+        given, else the singleton -- the one decision `POST /grants` and the
+        console's share routes both need (console-share, design.md "One
+        place decides the grant store")."""
+        return grant_store_factory(session) if grant_store_factory else grant_store
+
     # Whether an unscoped grant may authorize reveal on every document. Default
     # false (see config): the broad capability is opt-in per deployment.
     if allow_global_grants is None:
@@ -530,12 +537,14 @@ def create_app(
         # Het spoor gaat mee: een rol uitzetten via de console hoort hetzelfde
         # record op te leveren als via de API. Twee wegen naar dezelfde
         # handeling met maar één spoor eronder is hoe een spoor gaten krijgt.
-        app.include_router(build_router(session_factory, keys, search_index,
-                                        gates.corpus_read, _guard_grant_admin,
-                                        _resolve_audit, embedder, identity,
-                                        generator=generator,
-                                        pdf_views=store is not None,
-                                        maintenance=gates.maintenance))
+        app.include_router(build_router(
+            session_factory, keys, search_index, gates.corpus_read,
+            _guard_grant_admin, _resolve_audit, embedder, identity,
+            generator=generator, pdf_views=store is not None,
+            maintenance=gates.maintenance, document_guard=gates.document_read,
+            grant_store_for=(_grant_store_for if
+                            (grant_store is not None
+                             or grant_store_factory is not None) else None)))
         # Wat de browser van dit scherm mag maken: geen iframe (de Onthul-knop
         # is anders te clickjacken, met het auditspoor op naam van het
         # slachtoffer) en geen cross-site post (die kan het callerlabel van een
@@ -568,16 +577,25 @@ def create_app(
 
             Welke namen er wél op de lijst staan, staat er níet bij: dat is
             precies wat je niet hoort te weten als je er niet op staat.
+
+            Een weigering op de grant-admin-poort (`gates.grant_admin.detail`,
+            console-share) is een andere vraag dan de leeslijst: de caller
+            staat er misschien wél op en mag toch niet uitgeven. Die twee
+            teksten mogen niet door elkaar lopen, dus deze vergelijkt het
+            detail in plaats van aan te nemen dat elke 403 een leeslijst-403
+            is -- een herformulering van het detail kan zo niet stilletjes op
+            de verkeerde tekst terugvallen.
             """
+            detail = getattr(exc, "detail", "forbidden")
             if not wants_html(request.headers.get("accept", "")):
-                return JSONResponse({"detail": getattr(exc, "detail", "forbidden")},
-                                    status_code=403)
+                return JSONResponse({"detail": detail}, status_code=403)
             from .console import TEMPLATES
 
             return TEMPLATES.TemplateResponse(
                 request, "geen_toegang.html",
                 {"caller": getattr(request.state, "caller", None),
-                 "pad": request.url.path},
+                 "pad": request.url.path,
+                 "is_grant_admin": detail == gates.grant_admin.detail},
                 status_code=403)
 
         @app.exception_handler(404)
@@ -692,7 +710,7 @@ def create_app(
             @app.get("/documents/{document_id}/redacted.pdf",
                      summary="Redacted PDF: layout intact, PII gone from "
                              "pixels and text",
-                     tags=["read"], dependencies=[Depends(gates.corpus_read)])
+                     tags=["read"], dependencies=[Depends(gates.document_read)])
             def redacted_pdf(document_id: UUID) -> Response:
                 """The document's redacted PDF — rasterised, boxes painted
                 over every detected value, a typed label on each box, cached
@@ -1818,9 +1836,6 @@ def create_app(
                 expires_at=g.expires_at.isoformat() if g.expires_at else None,
             )
 
-        def _grant_store(session):
-            return grant_store_factory(session) if grant_store_factory else grant_store
-
         def grant_issue(body: GrantIssueRequest, request: Request) -> GrantResponse:
             """Issue a grant permitting later reveal of the given PII types,
             scoped to one document and/or expiring. The document scope is
@@ -1877,7 +1892,7 @@ def create_app(
                         raise HTTPException(status_code=404,
                                             detail=f"onbekende rol {body.role!r}")
                 grant = issue_grant(
-                    _grant_store(session), _resolve_audit(session),
+                    _grant_store_for(session), _resolve_audit(session),
                     recipient=body.recipient, allowed_types=types,
                     actor=_actor(request), document_id=doc_id, expires_at=expires,
                     domain=body.domain or DEFAULT_DOMAIN, role=body.role,
@@ -1896,7 +1911,7 @@ def create_app(
                  summary="Inspect a grant", dependencies=[Depends(gates.grant_read)])
         def grant_show(grant_id: str) -> GrantResponse:
             with session_factory() as session:
-                grant = _grant_store(session).get(grant_id)
+                grant = _grant_store_for(session).get(grant_id)
             if grant is None:
                 raise HTTPException(status_code=404, detail="unknown grant")
             return _grant_response(grant)
@@ -1906,7 +1921,7 @@ def create_app(
             wie mag minten, mag intrekken — en omgekeerd niemand anders."""
             _guard_grant_admin(request)
             with session_factory() as session:
-                gs = _grant_store(session)
+                gs = _grant_store_for(session)
                 if gs.get(grant_id) is None:
                     raise HTTPException(status_code=404, detail="unknown grant")
                 revoke_grant(gs, _resolve_audit(session), grant_id, actor=_actor(request))

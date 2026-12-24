@@ -2,6 +2,32 @@
 {% block chrome %}{% endblock %}
 {% block body %}
 <p class="eyebrow">Geen toegang</p>
+{% if is_grant_admin %}
+<h1>Je bent binnen en mag lezen, maar niet delen of beheren</h1>
+<p class="lede">De aanmelding is gelukt, en het corpus lezen mag je misschien
+best — dit is een andere vraag. Een grant uitgeven of intrekken, een share
+maken of intrekken, en rollen beheren staan achter een eigen, kleinere kring:
+de issuer-labels.</p>
+
+<div class="card" style="margin-top:22px">
+ <div class="panel-head"><span class="dot"></span><h3>Wat de server ziet</h3></div>
+ <table><tbody>
+  <tr><td style="width:12rem">aangemeld als</td>
+      <td style="font-family:'IBM Plex Mono',monospace">{{ caller or '— geen geverifieerde identiteit —' }}</td></tr>
+  <tr><td>gevraagd</td>
+      <td style="font-family:'IBM Plex Mono',monospace">{{ pad }}</td></tr>
+ </tbody></table>
+</div>
+
+<div class="sovereign">
+ <p>Dit is geen storing en geen tikfout. Lezen en uitgeven zijn twee
+ verschillende rechten met twee verschillende kringen, en de ene maakt je
+ geen lid van de andere.</p>
+ <p class="note" style="margin-top:10px">Vraag de beheerder om de naam hierboven
+ toe te voegen aan <code>WORDSWORTH_GRANT_ISSUER_LABELS</code>. Welke namen er
+ nu in die kring zitten, staat hier bewust niet.</p>
+</div>
+{% else %}
 <h1>Je bent binnen, maar niet op de leeslijst</h1>
 <p class="lede">De aanmelding is gelukt — je bent langs de voordeur gekomen. Deze
 installatie houdt daarnáást een lijst bij van wie het corpus mag lezen, en jouw
@@ -26,5 +52,9 @@ naam staat er niet op.</p>
  toe te voegen aan <code>WORDSWORTH_CORPUS_READ_LABELS</code>. Welke namen er nu
  op de lijst staan, staat hier bewust niet: dat is precies wat je niet hoort te
  weten als je er niet op staat.</p>
+ <p class="note" style="margin-top:10px">Staat er een document voor je klaar
+ via een share? Dat staat los van deze lijst: <a href="/console/gedeeld">gedeeld
+ met mij</a>.</p>
 </div>
+{% endif %}
 {% endblock %}

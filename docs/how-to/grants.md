@@ -1,6 +1,6 @@
 ---
 status: draft
-last_reviewed: 2026-11-17
+last_reviewed: 2026-12-23
 ---
 
 # Runbook: reveal grants
@@ -121,6 +121,26 @@ The `grant_revoked` record names who revoked it: the authenticated caller's
 label, or `onbekend` when auth is off, the same as `grant_issued` names who
 issued. Before #443 it always said `operator`, so a revoke recorded before
 that fix does not say who did it.
+
+## A document grant also opens that document for reading
+
+A grant scoped to a document (not a global one) does two things now, not
+one: it still decides what its recipient may reveal, and it also lets that
+recipient read the document itself -- the redacted PDF
+(`GET /documents/{id}/redacted.pdf`) and its console page
+(`/console/documents/{id}`) -- for as long as the grant is active and
+unexpired, whatever its `allowed_types`. A grant at PPL 0 reveals nothing and
+still counts as a share: issuing one is enough to give its recipient
+something to open.
+
+What it does not open: search, the document list, dossier pages, topics,
+feedback, the export ZIP and `GET /documents/{id}/anonymized` stay behind the
+corpus-read list, and a global (unscoped) grant opens nothing by this rule at
+all. The recipient's own page is narrower than a reader's: no filename (the
+page shows `document <hash8>` instead -- a filename is not pseudonymised),
+no other recipients' grants, no reveal history, no declared combinations.
+`/console/gedeeld` ("gedeeld met mij") lists every document shared with the
+caller, and only those.
 
 ## Use a grant to reveal
 ```sh
@@ -255,6 +275,66 @@ oracle.
 > cannot tell whether a token was minted there or arrived before the guard
 > existed. That difference should be visible to whoever investigates an incident,
 > not assumed away.
+
+## Shares: a batch of grants (console-share-service)
+
+A grant row carries an optional `share_id`: `NULL` for every grant issued
+over `POST /grants` or `wordsworth grant issue`, set only when the grant was
+issued as part of a share. A share is a batch of document grants issued and
+revoked as a whole -- `shares.share` issues one ordinary grant per live
+document of a document, a topic or a dossier, all under one `share_id` and
+in one transaction (the grants, their events and the `share_id` commit
+together or not at all); `shares.revoke` revokes every active grant of a
+share, one `grant_revoked` event each, idempotently.
+
+## Sharing from the console (`console-share`)
+
+"Delen" appears on a document, a topic and a dossier page, for the same
+circle as above and nobody else: a caller is offered the link, and may reach
+the route at all, only when `WORDSWORTH_GRANT_ISSUER_LABELS` names him. The
+`beheerder` role does not give the right to share, same as it does not give
+the right to issue a grant over the API. The check is declared on every one of
+these routes, so it runs before the form is read or validated: a caller
+without the right gets 403 for an empty POST as for a full one, never a 422
+that would tell him which fields the form wants (#645).
+
+| Route | Does |
+|---|---|
+| `GET /console/share?document=<id>` / `?topic=<id>` / `?dossier=<name>` | the form: what is shared, and how many live documents |
+| `POST /console/share` | issues; 303 to the result page |
+| `GET /console/shares` | the 200 most recently issued shares, and the total |
+| `GET /console/shares/{share_id}` | the result page, also the page of an existing share |
+| `POST /console/shares/{share_id}/revoke` | revokes every active grant of the share |
+
+The form defaults the level to **PPL 0** and the expiry to **30 days**; there
+is no "never" option. A share is a snapshot of the documents live at that
+moment -- a document that joins the dossier or topic afterwards is not
+shared, and the scope itself (which dossier, which topic) is not stored,
+only the grants it produced. Sharing a topic reads the search index to find
+its members; without one configured that is a refusal (the form again, with
+its message); an unreachable index is a 503 page instead, and nothing is
+issued either way.
+
+No page of this flow -- the form, the result page, the list, or a refusal --
+names a document by its filename: every one uses `document <hash8>`
+(`shared_documents.neutral_label`), the same as a share-only reader sees. A
+caller who may read the corpus but holds no issuer label gets a 403 page
+that says so, not the corpus-read-list page -- those are two different
+rights, and the text must not suggest otherwise.
+
+`shares.share` refuses before writing anything, each with its own message
+that never names a document by raw UUID or filename (`document <hash8>`,
+from `shared_documents.neutral_label`, same as everywhere else a share-only
+reader sees a document):
+
+- an empty recipient, or both/neither of `ppl` and `role`;
+- `ppl` outside 0-3, an unknown role, or a role that is switched off -- its
+  grants would open nothing, under [share-recipient-read](#a-document-grant-also-opens-that-document-for-reading);
+- role `beheerder` -- a share never hands out that role;
+- a missing, naive, or past `expires_at`;
+- an unknown document, topic or dossier, or a scope with no live document;
+- for a topic scope, the search index being unreachable (`SearchUnavailable`
+  propagates, nothing issued), or its read possibly cut off at its limit.
 
 ## Notes
 - Grant routes mount only when the deployment runs in reversible mode (a grant

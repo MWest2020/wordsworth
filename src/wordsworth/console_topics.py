@@ -53,7 +53,7 @@ def _rows(session, dossier_id) -> list[dict]:
 
 
 def mount(router, session_factory, search_index, TEMPLATES, mag_lezen=None,
-          caller=None, generator=None) -> None:
+          caller=None, generator=None, may_issue=None) -> None:
     def _page(request, dossier: str, fout: str = "", uitkomst=None,
               melding: str = ""):
         rows, berekend, gerekend_over = [], "", 0
@@ -76,7 +76,8 @@ def mount(router, session_factory, search_index, TEMPLATES, mag_lezen=None,
             "fout": fout, "berekend": berekend, "gerekend_over": gerekend_over,
             "uitkomst": uitkomst, "q": "", "melding": melding,
             "kan_labelen": generator is not None and search_index is not None,
-            "caller": caller(request) if caller else ""})
+            "caller": caller(request) if caller else "",
+            "may_issue": bool(may_issue and may_issue(request))})
 
     @router.get("/topics", response_class=HTMLResponse, include_in_schema=False)
     def topics_page(request: Request, dossier: str = "", fout: str = ""):

@@ -22,9 +22,10 @@ class Row:
     reason: str
     #: Whether the policy is declared on the route (`dependencies=[Depends(...)]`,
     #: visible to `read_gate.gate_of`) rather than called from the route's body.
-    #: Only corpus-read, grant-read and the one declared grant-admin row are;
-    #: the ten routes that keep calling `_guard_grant_admin` from their body are
-    #: not, and declaration is not meaningful for any other policy.
+    #: Only corpus-read, grant-read and the declared grant-admin rows (one API
+    #: route and the console's share routes, #645) are; the routes that keep
+    #: calling a grant-admin guard from their body are not, and declaration is
+    #: not meaningful for any other policy.
     declared: bool = True
     #: Whether the route also declares the maintenance gate (key-service-cutover-maintenance-gate).
     paused: bool = False
@@ -35,7 +36,8 @@ _API_READ = [
     Row("GET", "/documents/{document_id}/state", "corpus-read", "which documents exist"),
     Row("GET", "/documents/{document_id}", "corpus-read", "every audit payload"),
     Row("GET", "/documents/{document_id}/anonymized", "corpus-read", "the text"),
-    Row("GET", "/documents/{document_id}/redacted.pdf", "corpus-read", "the document"),
+    Row("GET", "/documents/{document_id}/redacted.pdf", "document-read",
+        "the document, or a share on it"),
     Row("GET", "/export/anonymized.zip", "corpus-read", "every text"),
     Row("GET", "/search", "corpus-read", "ids, scores, object keys, passage"),
     Row("GET", "/hybrid", "corpus-read", "same"),
@@ -98,8 +100,8 @@ _CONSOLE_READ = [
     Row("GET", "/console", "corpus-read", "dossier picker", declared=False),
     Row("GET", "/console/dossier", "corpus-read", "same", declared=False),
     Row("GET", "/console/documents", "corpus-read", "alle documenten", declared=False),
-    Row("GET", "/console/documents/{document_id}", "corpus-read", "one document",
-        declared=False),
+    Row("GET", "/console/documents/{document_id}", "document-read",
+        "one document, or a share on it", declared=False),
     Row("GET", "/console/search", "corpus-read", "search page", declared=False),
     Row("GET", "/console/topics", "corpus-read", "topics page", declared=False),
     Row("GET", "/console/feedback", "corpus-read", "feedback page", declared=False),
@@ -121,12 +123,20 @@ _CONSOLE_OTHER = [
         declared=False, paused=True),
     Row("POST", "/console/group-roles/delete", "grant-admin", "ontkoppel",
         declared=False, paused=True),
+    # Declared since #645: the issuer check runs before the form is validated.
+    Row("GET", "/console/share", "grant-admin", "the share form"),
+    Row("POST", "/console/share", "grant-admin", "issues grants", paused=True),
+    Row("GET", "/console/shares", "grant-admin", "the shares list"),
+    Row("GET", "/console/shares/{share_id}", "grant-admin", "one share's page"),
+    Row("POST", "/console/shares/{share_id}/revoke", "grant-admin",
+        "revokes its grants", paused=True),
 ]
 _CONSOLE_OPEN = [
     Row("GET", "/console/login", "open", "nobody can bring a key here"),
     Row("POST", "/console/login", "open", "same"),
     Row("GET", "/console/static", "open", "fonts, console.js, login's own assets"),
     Row("GET", "/console/logout", "any-key", "clears the caller's own cookie"),
+    Row("GET", "/console/gedeeld", "any-key", "own shares only", declared=False),
 ]
 
 ROWS: list[Row] = (_API_READ + _API_WRITE + _API_OTHER + _API_OPEN

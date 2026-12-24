@@ -1,5 +1,56 @@
 # Design: console-share
 
+## Amended 2026-12-23, after the architect's FAIL on #627
+
+1. **The spec delta no longer claims the service.** `console-share-service`
+   archived the share, topic and revoke requirements into
+   `openspec/specs/grants/spec.md` ("The share service ..."). This change's
+   `specs/grants/spec.md` now ADDs one requirement, the console layer only:
+   the issuer gate as the console's door, "Delen" only for an issuer, the
+   form's defaults (PPL 0, 30 days, no "never"), the result page opening for
+   the recipient, and no filename on any share page. Archiving it appends
+   nothing twice.
+2. **`listing` and `get` are this change's, in a new read-only module
+   `share_reads.py`**, not in `shares.py` (built and archived by
+   `console-share-service`; it exports `share` and `revoke` only and is not
+   changed here). `share_reads.get(session, share_id)` returns the share's
+   rows grouped (recipient, actor, created, expires, level or role, document
+   ids, active and revoked counts) or `None`; `share_reads.listing(session)`
+   returns the 200 most recently created shares (`LIST_CAP`, like
+   `console_list.CAP`) and the total. Both read `GrantRecord.share_id`; they
+   never write. The "`shares.py`" signature block below is the interface as
+   a whole; read `share_reads` for the last two lines.
+3. **One place decides the grant store.** `api.py` resolves the session-scoped
+   grant store in one helper (`_grant_store_for(session)`), defined before
+   the console mount and used both by the console's share routes and by the
+   existing grant routes; no second copy of "factory if given, else the
+   singleton" in the console mount.
+4. **The refusal page and the gate's detail are tested together.** The 403
+   handler picks the issuer text when the refusal's detail equals
+   `gates.grant_admin.detail`; a test requests a share route as a reader who
+   is no issuer and asserts both the detail match and the page text, so a
+   reworded detail cannot fall back silently to the read-list page.
+5. **Index paths.** A topic scope with no search index configured is a
+   `share_scope.ScopeError` (a refusal, the form again with its message, 200);
+   an unreachable index is `SearchUnavailable` (503 HTML page). Two tests, one
+   per path.
+6. **Known from finishing #632 by hand** (closed): the reader-parity table in
+   `tests/test_read_gate_reader.py` (`MAIN`) needs the five routes at 403;
+   `tests/test_console_demo.py` asserts the sentence this change removes from
+   the document page and changes with it; the key service gets no migration.
+7. **Size.** If the build runs long, finish rather than split again (the
+   result-page-as-recipient test is the proof of the change).
+
+## Amended 2026-12-22, split: the service moved out
+
+This change is the console layer. The sections "Storage", "`shares.py`"
+(scope to documents, index down, refusals before a write, domain, types,
+revoke, sharing twice) describe the contract of `console-share-service`, which
+owns them and is built first. They stay below as the interface this layer
+calls; this change does not implement or alter them. Rejected: one change
+built in one run (it ran out at 194 turns); a cut between page modules (the
+gate and the pages share one `may_issue` decision and would be built twice).
+
 ## Amended 2026-12-22: the code moved since `8bbbcec`
 
 Written against `8bbbcec` (13 Nov). Since then the read and admin checks are

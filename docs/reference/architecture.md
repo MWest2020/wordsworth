@@ -182,18 +182,20 @@ reads the request body, so a paused upload is never spooled. An app-level
 handler, `@app.exception_handler(maintenance.MaintenanceOn)`, maps the same
 exception to the same 503 when it is raised from inside a route body instead.
 
-Seventeen routes pause this way: the three uploads (`POST /ingest`,
+Nineteen routes pause this way: the three uploads (`POST /ingest`,
 `POST /reprocess`, `POST /datasets/pseudonymize`), the two deletions
 (`DELETE /documents/{document_id}`, `DELETE /dossiers/{dossier_id}`), the six
 role and group-role writes (`POST /roles`, `PUT /roles/{name}/types`,
 `POST /roles/{name}/deactivate`, `POST /roles/{name}/activate`,
 `PUT /group-roles/{group}/{role}`, `DELETE /group-roles/{group}/{role}`), the
 two grant writes (`POST /grants`, `POST /grants/{grant_id}/revoke`) and the
-four console role writes (`POST /console/roles`, `POST /console/roles/switch`,
-`POST /console/group-roles`, `POST /console/group-roles/delete`) — the same
-database `key-service-cutover-copy`'s migration copies and verifies.
-Deletion is paused too, so the migration's verification needs no tolerance
-for a deletion mid-copy.
+six console role and share writes (`POST /console/roles`,
+`POST /console/roles/switch`, `POST /console/group-roles`,
+`POST /console/group-roles/delete`, `POST /console/share`,
+`POST /console/shares/{share_id}/revoke`) — the same database
+`key-service-cutover-copy`'s migration copies and verifies. Deletion is
+paused too, so the migration's verification needs no tolerance for a
+deletion mid-copy.
 
 Not paused, on purpose: every GET, reveal and `reveal.pdf`, feedback, topics,
 topic labels, summaries, the console's topic and combination writes, console

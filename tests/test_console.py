@@ -12,7 +12,7 @@ from sqlalchemy import select
 from wordsworth import access_identity, pseudonym_registry
 from wordsworth.access_identity import Verifier
 from wordsworth.api import create_app
-from wordsworth.console import marked
+from wordsworth.console_data import marked
 from wordsworth.models import DeclaredCombination, DocumentText
 from wordsworth.pipeline import register
 

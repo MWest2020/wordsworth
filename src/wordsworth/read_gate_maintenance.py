@@ -42,7 +42,7 @@ class MaintenanceGate(Gate):
             try:
                 maintenance.refuse_if_on(session)
             except maintenance.MaintenanceOn:
-                raise HTTPException(status_code=503, detail=self._detail,
+                raise HTTPException(status_code=503, detail=self.detail,
                                     headers={"Retry-After": "60"})
 
 

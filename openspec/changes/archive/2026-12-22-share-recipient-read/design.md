@@ -6,7 +6,7 @@ This design was written against origin/main `8bbbcec` (13 Nov). Since then
 `api-corpus-read-gate` (#485), `keycloak-groups-to-roles`, `console-pdf-views`,
 `ingest-requires-corpus-read` (#528) and the maintenance gate (#584) landed.
 Where this section and the text below disagree, **this section wins**; the
-decisions (#416, #444, items 1 to 8) do not change, only where the code goes.
+decisions (#416, #444, items 1 to 11) do not change, only where the code goes.
 
 1. **The read checks are declared gates now, not body calls.**
    `_guard_corpus_read` no longer exists. `read_gate.py` builds `Gate`
@@ -79,7 +79,35 @@ decisions (#416, #444, items 1 to 8) do not change, only where the code goes.
    gets a key or a login before 6.1 and 6.3 are recorded on #442.** The
    deploy of this change is harmless before then: without a recipient who
    is not a reader, nobody is admitted by a share alone.
-8. **Line references below** (`api.py:711`, `console.py:163`, `api.py:678`,
+8. **One spec answers for the redacted PDF** (architect FAIL on #620). The
+   `api-key-auth` requirement "Corpus read is required wherever the corpus is
+   returned or changed" said 403 for a caller on no list on
+   `GET /documents/{id}/redacted.pdf`, which this change makes untrue for a
+   recipient. The delta `specs/api-key-auth/spec.md` therefore carves that one
+   route out of the rule, rewrites the scenario that lists it, and adds
+   `document-read` to the closed policy vocabulary of "Every route has a
+   recorded access decision" and `/console/gedeeld` to its any-key routes.
+9. **`/console/gedeeld` has no gate.** It is an any-key route
+    (`declared=False`, policy `any-key`), so `request.state.shared_only` is
+    never set there. The page asks the corpus-read helper the gate uses
+    (`auth.authorize_corpus_read`) itself and, for a caller off the list,
+    narrows the navigation to "gedeeld met mij" and "afmelden". It lists the
+    caller's own shares through `shared_documents.listing` whoever he is.
+    **Rejected: giving the route a gate** (`document-read` or `corpus-read`).
+    A gate refuses a caller on no list who holds no share for a document in the
+    path; this route has no document in its path and exists for exactly those
+    callers, so a gate would 403 the recipients it is for, and a caller with no
+    shares yet would get a refusal instead of an empty list that says so.
+10. **Tests that count policies.** `tests/test_read_gate_reader.py:67` and
+    `:71` count the reader rows by policy (`READ_ROWS`, "29 reader rows");
+    `GET /documents/{id}/redacted.pdf` leaves `corpus-read` for
+    `document-read`, so `READ_ROWS` must include `document-read` and the count
+    is restated. `tests/test_route_refusal.py:16` holds a second copy of
+    `REFUSED`, next to `REFUSING` in `tests/route_inventory.py:155`; both must
+    gain `document-read`. Cheap to single-source: `test_route_refusal.py`
+    imports `REFUSING` from `route_inventory` (it imports from there already)
+    and drops its own tuple. Done in this change.
+11. **Line references below** (`api.py:711`, `console.py:163`, `api.py:678`,
    873, 1000, 1382, 1512, 1650, the 2009-line count) are to `8bbbcec`. Find
    the routes by path, not by line.
 

@@ -119,6 +119,13 @@ for the API and for the console alike: search, hybrid search, question
 answering, both exports, a document's text, redacted PDF, metadata and state,
 a dossier's topics and summaries, and the declared combinations.
 
+One route is carved out. The redacted PDF, `GET /documents/{id}/redacted.pdf`,
+is decided by `document-read`: the caller is on the corpus-read list, or holds
+a grant that is in force on that document (capability `grants`, "A document
+grant lets its recipient read that document"). Any other caller SHALL get the
+same 403 as for any corpus-read route. No other route in this requirement is
+carved out.
+
 A route that changes what a reader sees of the corpus SHALL require the same:
 recording detection feedback on a document, computing or renaming topics,
 labelling a topic, computing summaries, re-de-identifying documents
@@ -134,7 +141,8 @@ unchanged. A caller on the list SHALL get the answers he got before.
 #### Scenario: A caller on no list is refused on every reading route
 
 - **WHEN** a corpus-read list is configured and an authenticated caller who is
-  not on it requests `GET /search`, `GET /hybrid`, `GET /ask`,
+  not on it, and holds no grant in force on the document, requests
+  `GET /search`, `GET /hybrid`, `GET /ask`,
   `GET /export/ranking.csv`, `GET /export/anonymized.zip`,
   `GET /documents/{id}`, `GET /documents/{id}/state`,
   `GET /documents/{id}/anonymized`, `GET /documents/{id}/redacted.pdf` or
@@ -207,13 +215,17 @@ parsed before the caller is judged. That answer SHALL NOT depend on the corpus.
 ### Requirement: Every route has a recorded access decision
 
 Every route the application mounts SHALL be recorded in one inventory with the
-check it applies and the reason: corpus read, grant read, grant issue, delete,
-decided by a grant, any authenticated caller, or open.
+check it applies and the reason: corpus read, document read, grant read, grant
+issue, delete, decided by a grant, any authenticated caller, or open. The
+closed vocabulary of policies includes `document-read`, which a route
+declares as a gate of that name.
 
 The test suite SHALL fail when a mounted route is missing from the inventory,
 when an inventory entry names a route that is not mounted, when an API route
-recorded as corpus read does not declare that check, and when a route does not
-refuse a caller its entry says it refuses. So that no route escapes the
+recorded as corpus read or document read does not declare that check, and when
+a route does not refuse a caller its entry says it refuses. A route recorded as
+document read refuses a caller on no list who holds no grant in force on the
+document. So that no route escapes the
 comparison, the suite SHALL also fail when the application under test was
 built without one of its optional backends, when a container of routes (an
 included router or a mounted application) was not descended into, when a route
@@ -232,10 +244,14 @@ as such, each with its reason:
 
 - without any key: the liveness probe, the metrics endpoint, the login page
   and the console's static assets;
-- for any authenticated caller: logout, the root redirect and the API schema;
+- for any authenticated caller: logout, the root redirect, the API schema and
+  the console page `/console/gedeeld`, which lists only the caller's own
+  shares and carries no gate;
 - behind another check: the routes that issue, revoke and inspect grants and
   manage roles, `POST /datasets/pseudonymize` (grant issue), the two delete
-  routes (delete), and the two reveal routes (the grant itself).
+  routes (delete), and the two reveal routes (the grant itself);
+- decided by `document-read`: `GET /documents/{id}/redacted.pdf` and the
+  console document page `GET /console/documents/{id}`.
 
 #### Scenario: A new route without a decision fails the suite
 
@@ -247,6 +263,12 @@ as such, each with its reason:
 - **WHEN** the corpus-read check is removed from a route the inventory records
   as corpus read
 - **THEN** the test suite fails
+
+#### Scenario: A route recorded as document read that loses its gate fails the suite
+
+- **WHEN** the `document-read` gate is removed from
+  `GET /documents/{id}/redacted.pdf`, or replaced by the corpus-read gate
+- **THEN** the test suite fails and names the route
 
 #### Scenario: A writing route without a check fails the suite
 

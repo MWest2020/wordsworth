@@ -38,6 +38,9 @@ MAIN = {
     ("POST", "/console/group-roles"): 403, ("POST", "/console/group-roles/delete"): 403,
     ("POST", "/console/login"): 422, ("GET", "/console/static"): 307,
     ("GET", "/console/logout"): 303,
+    ("GET", "/console/share"): 403, ("POST", "/console/share"): 403,
+    ("GET", "/console/shares"): 403, ("GET", "/console/shares/{share_id}"): 403,
+    ("POST", "/console/shares/{share_id}/revoke"): 403,
 }
 #: Where this change answers differently from main, on purpose: a dataset run
 #: is a token lookup and takes the grant-issue right, whatever the read list
@@ -64,11 +67,15 @@ def scope_off_client(world):
     return world.client(corpus_read_labels=[])
 
 
-READ_ROWS = [r for r in ROWS if r.policy in ("corpus-read", "grant-read")]
+READ_ROWS = [r for r in ROWS
+            if r.policy in ("corpus-read", "grant-read", "document-read")]
 
 
 def test_there_are_29_reader_rows():
-    assert len(READ_ROWS) == 29     # 28, and POST /ingest since #526
+    # The redacted PDF and the console document page moved from corpus-read
+    # to document-read (share-recipient-read); a reader on the list answers
+    # them exactly as before, so they stay reader rows here.
+    assert len(READ_ROWS) == 29
 
 
 @pytest.mark.parametrize("row", READ_ROWS, ids=lambda r: f"{r.method} {r.path}")

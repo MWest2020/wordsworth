@@ -31,6 +31,11 @@ puts a share flow in the console, behind the same issuer gate.
 
 ## Depends on
 
+- **`console-share-service`.** The share and revoke logic (the `share_id`
+  column, `shares.share`, `shares.revoke`, scope selection, all-or-nothing,
+  the refusals before a write) is that change. This one is the console on top
+  of it and is built after it is on main.
+
 - **`share-recipient-read` (#439).** Without it every link on the result page
   answers 403 for the recipient: reading is decided by the corpus-read list,
   not by grants, and a grant at PPL 0 carries no types. This change is built
@@ -44,8 +49,8 @@ puts a share flow in the console, behind the same issuer gate.
   caller gets a key or a login before #442's production rollout (6.1, 6.3) is
   recorded. The routes it named (search, ask, export) are gated on main.
 
-(Only the backticked id above is a parent for the factory's chain; the
-rest of this section is prose without code spans on purpose.)
+(The backticked ids above are the parents for the factory's chain; the rest
+of this section is prose without code spans on purpose.)
 
 ## Amended 2026-11-13, after checking the code
 
@@ -69,6 +74,19 @@ The read and admin checks became declared gates with a route inventory
 design.md "Amended 2026-12-22" places the guard (`gates.grant_admin`, one new
 `Gate.allows`), the maintenance gate on the two POSTs, and the five inventory
 rows. The decisions do not change.
+
+## Amended 2026-12-22, split
+
+The builder for this change stopped at 194 turns and $14.43 without a verdict
+(wordsworth#627); the architect had passed it. The change was too big for one
+run, so it is narrowed to the console layer: the gate and maintenance pause,
+the form, list, result page and revoke routes, the no-value-in-messages rule,
+the issuer refusal page, the docs and the local check. The service half moved
+to `console-share-service`. The decisions do not change. The builder's failure
+is a size problem, not a finding against the design; no separate finding was
+named, so none is folded into tasks.md.
+
+Open question: none.
 
 ## Out of scope
 

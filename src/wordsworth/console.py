@@ -28,7 +28,6 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
-from uuid import UUID
 
 from fastapi import APIRouter, Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
@@ -36,18 +35,18 @@ from fastapi.templating import Jinja2Templates
 from sqlalchemy import select
 
 from . import combinations as _combinations
-from . import console_data
+from . import console_document
 from . import console_dossier
 from . import console_list
-from . import console_pdf
 from . import console_search
 from . import console_feedback
 from . import console_roles
+from . import console_share
+from . import console_shared
 from . import console_topics
 from .auth import CONSOLE_COOKIE
-from .console_data import label, marked, reach, types_per_document
-from .models import DeclaredCombination, Document, DocumentText
-from .pipeline import current_state
+from .console_data import reach
+from .models import DeclaredCombination
 
 TEMPLATES = Jinja2Templates(directory=str(Path(__file__).parent / "templates"))
 #: Self-hosted fonts and stylesheet. A sovereignty demo that fetches its letters
@@ -60,7 +59,8 @@ STATIC_DIR = Path(__file__).parent / "static"
 def build_router(session_factory, keys: dict[str, str],
                  search_index=None, guard=None, admin_guard=None,
                  audit=None, embedder=None, identity=None,
-                 generator=None, pdf_views=True, maintenance=None) -> APIRouter:
+                 generator=None, pdf_views=True, maintenance=None,
+                 document_guard=None, grant_store_for=None) -> APIRouter:
     router = APIRouter(prefix="/console", tags=["console"])
 
     def _caller(request: Request) -> str:
@@ -87,6 +87,12 @@ def build_router(session_factory, keys: dict[str, str],
         """
         if admin_guard is not None:
             admin_guard(request)
+
+    def _may_issue(request: Request) -> bool:
+        """Whether "Delen" shows on a document, topic or dossier page: the
+        same decision `_mag_beheren` enforces, asked without raising
+        (`read_gate.Gate.allows`, console-share). One decision, asked twice."""
+        return admin_guard.allows(request) if admin_guard is not None else True
 
     @router.get("/login", response_class=HTMLResponse, include_in_schema=False)
     def login_form(request: Request, fout: str = "", key: str = ""):
@@ -144,12 +150,12 @@ def build_router(session_factory, keys: dict[str, str],
     # The home page is the dossier picker; the old list is "alle documenten"
     # (console-dossier-home).
     console_dossier.mount(router, session_factory, TEMPLATES, _mag_lezen,
-                          _caller)
+                          _caller, _may_issue)
     console_list.mount(router, session_factory, TEMPLATES, _mag_lezen, _caller)
     console_search.mount(router, session_factory, search_index, TEMPLATES,
                          _mag_lezen, embedder)
     console_topics.mount(router, session_factory, search_index, TEMPLATES,
-                         _mag_lezen, _caller, generator)
+                         _mag_lezen, _caller, generator, _may_issue)
     # Rollen achter dezelfde poort als de rest van de console. Wie bepaalt wat
     # een rol mag, bepaalt wat iedereen met die rol mag zien.
     console_roles.mount(router, session_factory, TEMPLATES, _mag_beheren, _caller,
@@ -157,40 +163,24 @@ def build_router(session_factory, keys: dict[str, str],
     # Leespoort en niet de beheerpoort: welke tokens er in welke documenten
     # staan is corpuskennis. Wie de lijsten aanpast doet dat in git, niet hier.
     console_feedback.mount(router, session_factory, TEMPLATES, _mag_lezen, _caller)
-
-    @router.get("/documents/{document_id}", response_class=HTMLResponse,
-                include_in_schema=False)
-    def document(request: Request, document_id: UUID):
-        _mag_lezen(request)
-        with session_factory() as session:
-            row = session.get(DocumentText, document_id)
-            doc = session.get(Document, document_id)
-            state = current_state(session, document_id) if doc else None
-            counts = types_per_document(session).get(document_id, {})
-            declared = _declared(session)
-            present = {t.upper() for t in counts}
-            unbroken = [d for d in declared
-                        if not ({t.upper() for t in d["types"]} & present)]
-            carried = [d for d in declared
-                       if {t.upper() for t in d["types"]} <= present]
-            grants, revoked = console_data.grants_for(session, document_id)
-            history = console_data.reveal_history(session, document_id)
-            pdf = console_pdf.state(session, document_id, console_pdf.current_lists_hash(),
-                                    pdf_views=pdf_views)
-        from .pii_categories import known_types
-
-        return TEMPLATES.TemplateResponse(request, "document.html", {
-            "id": str(document_id), "key": label(doc),
-            # De keuzelijst komt uit het typeregister, niet uit een lijstje
-            # hier: anders kan iemand straks iets melden dat het systeem niet
-            # kent, of andersom.
-            "types": known_types(),
-            "state": state.value if state else "—",
-            "parts": marked(row.anonymized_text if row else ""),
-            "missing": row is None, "counts": sorted(counts.items()),
-            "unbroken": unbroken, "carried": carried,
-            "grants": grants, "revoked": revoked, "history": history,
-            "caller": _caller(request), "pdf": pdf})
+    # document-read, not the corpus-read guard: a caller admitted by a share
+    # alone reaches this page too (share-recipient-read). `_declared` is
+    # resolved lazily -- it is defined below, but only looked up once a
+    # request for the page actually runs.
+    console_document.mount(router, session_factory, TEMPLATES, document_guard,
+                           _caller, pdf_views, lambda session: _declared(session),
+                           _may_issue)
+    # Any logged-in caller, own shares only -- not behind the corpus-read
+    # guard, so a recipient who holds no other right can still see what was
+    # shared with him.
+    console_shared.mount(router, session_factory, TEMPLATES, guard, _caller)
+    # Mounts only where a grant store exists, like `POST /grants`: a share
+    # cannot be issued without one (console-share).
+    if grant_store_for is not None:
+        console_share.mount(router, session_factory, TEMPLATES,
+                            admin_guard or _mag_beheren, _caller,
+                            grant_store_for, audit, search_index,
+                            maintenance=maintenance)
 
     @router.get("/combinations", response_class=HTMLResponse,
                 include_in_schema=False)

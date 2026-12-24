@@ -202,6 +202,9 @@ class GrantRecord(Base):
     # rollen: deze grant ontleent zijn types aan een rol. NULL = de grant draagt
     # zijn eigen lijst, zoals elke grant vóór deze kolom bestond.
     role: Mapped[str | None] = mapped_column(String, nullable=True)
+    # console-share-service: the share this grant was issued as part of. NULL
+    # for every grant issued over the API or the CLI -- only a share sets it.
+    share_id: Mapped[str | None] = mapped_column(String, nullable=True)
 
 
 class KeyVaultRecord(Base):

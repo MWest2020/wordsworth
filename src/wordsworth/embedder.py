@@ -9,7 +9,10 @@ from __future__ import annotations
 import hashlib
 import http.client
 import json
+import os
+import threading
 import urllib.error
+from collections import OrderedDict
 import urllib.request
 from typing import Protocol, runtime_checkable
 
@@ -50,10 +53,45 @@ class Embedder(Protocol):
 class OllamaEmbedder:
     """Local Ollama embeddings (bge-m3 default). No cloud in the critical path."""
 
+    #: A question is embedded twice per search page: once for the ranking
+    #: (`hybrid.hybrid_search`) and once for the matching passage
+    #: (`console_passage.annotate`). The same model gives the same vector for
+    #: the same text, so the second call is answered from here. Only short
+    #: texts (a question, not a document) and only successful embeddings are
+    #: kept; a failure is raised every time, as before.
+    RECENT_MAX = 32
+    RECENT_MAX_CHARS = 1000
+
+    #: How long Ollama keeps the embedding model loaded after a call (#621).
+    #: Ollama's own default is five minutes; after a longer pause the next
+    #: question paid the model load, 5-7 s measured on 2026-12-22 in
+    #: production. Only the embedding model (1.2 GB) is kept; the generator
+    #: is not touched. `WORDSWORTH_EMBED_KEEP_ALIVE` overrides it (Ollama's
+    #: duration syntax, e.g. "5m"; "0" unloads at once).
+    KEEP_ALIVE = os.environ.get("WORDSWORTH_EMBED_KEEP_ALIVE", "24h")
+
     def __init__(self, url: str, model: str, dim: int):
         self.url = url.rstrip("/")
         self.model = model
         self.dim = dim
+        self._recent: OrderedDict[str, list[float]] = OrderedDict()
+        self._lock = threading.Lock()
+
+    def _remembered(self, text: str) -> list[float] | None:
+        with self._lock:
+            vector = self._recent.get(text)
+            if vector is not None:
+                self._recent.move_to_end(text)
+            return vector
+
+    def _remember(self, text: str, vector: list[float]) -> None:
+        if len(text) > self.RECENT_MAX_CHARS:
+            return
+        with self._lock:
+            self._recent[text] = vector
+            self._recent.move_to_end(text)
+            while len(self._recent) > self.RECENT_MAX:
+                self._recent.popitem(last=False)
 
     @classmethod
     def from_config(cls) -> "OllamaEmbedder":
@@ -62,7 +100,12 @@ class OllamaEmbedder:
     def embed(self, texts: list[str]) -> list[list[float]]:
         vectors: list[list[float]] = []
         for text in texts:
-            payload = json.dumps({"model": self.model, "prompt": text}).encode()
+            known = self._remembered(text)
+            if known is not None:
+                vectors.append(list(known))
+                continue
+            payload = json.dumps({"model": self.model, "prompt": text,
+                                  "keep_alive": self.KEEP_ALIVE}).encode()
             req = urllib.request.Request(
                 f"{self.url}/api/embeddings", data=payload,
                 headers={"Content-Type": "application/json"},
@@ -83,6 +126,7 @@ class OllamaEmbedder:
             if not vector or not any(vector):
                 raise EmbeddingError("ollama returned an empty/null embedding")
             vectors.append([float(x) for x in vector])
+            self._remember(text, list(vectors[-1]))
         return vectors
 
 

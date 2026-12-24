@@ -77,6 +77,24 @@ def authorize_corpus_read(caller: str | None, allowed_labels: list[str]) -> bool
     return caller in set(allowed_labels)
 
 
+def authorize_document_read(caller: str | None, allowed_labels: list[str], *,
+                            shared: bool) -> bool:
+    """Whether ``caller`` may read one document's redacted PDF and console
+    page (``share-recipient-read``).
+
+    A corpus reader gets what he always got. Otherwise the caller reads this
+    one document only when he is the recipient of a live, document-scoped
+    grant on it (``shared``, resolved by ``shared_documents.is_shared`` —
+    this function touches no database, like ``authorize_delete``). With the
+    list empty the scope is off and everybody reads, as ``authorize_corpus_read``
+    already decides. Fail-closed: without a caller ``shared`` cannot carry a
+    grant, so the answer is the one ``authorize_corpus_read`` gives today.
+    """
+    if authorize_corpus_read(caller, allowed_labels):
+        return True
+    return bool(caller) and shared
+
+
 def wants_html(accept: str) -> bool:
     """Is this a browser navigation rather than an API call?
 
