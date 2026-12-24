@@ -160,6 +160,25 @@ key-lifecycle stream (`key_audit_pg.py`), in wordsworth's database, and was
 a placeholder in the skeleton build. `key-service-delete`, the first writer
 of the service's own key-lifecycle chain, corrects the docstring.
 
+### The cutover copy
+
+`wordsworth-cutover-copy` (`key-service-cutover-copy`) is the one process
+that holds both databases open at once, but never one transaction spanning
+both — each side's locks stay inside that side's own order, above. On the
+service's side it takes the registry lock (4781) first, for the whole copy
+and its verification, and the key-lifecycle lock (4783) only once, for its
+own `cutover_copied` event, last — the same row 5 as every other writer of
+that chain. On wordsworth's side the read that the copy and its checks run
+against takes no lock (one `REPEATABLE READ` snapshot); only the
+`cutover_copied` event appended on success takes a lock, the key-lifecycle
+lock (4772) `key_audit_pg.append` always takes, in a second, short
+transaction opened after the read-only one closes. That append happens while
+the service's transaction is still open (design.md: append the service's
+event, append wordsworth's, commit the service, commit wordsworth), so the
+command holds 4781 and 4783 in one database while it waits for 4772 in the
+other. It cannot deadlock: advisory locks are per database, and no other
+process holds a lock in both.
+
 ## Testing a lock order
 
 The race tests hold one side at a known point with a `threading.Event`, start

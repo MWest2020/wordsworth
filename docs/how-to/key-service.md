@@ -37,7 +37,7 @@ Four settings, read by `wordsworth.key_operations_config`:
   never puts it in a message. Required only for `service`.
 - `WORDSWORTH_KEY_SERVICE_TIMEOUT` — default `30` seconds per call.
 
-**`service` refuses to start.** Until `key-service-cutover-switch` wires a
+**`service` refuses to start.** Until `key-service-cutover-operations` wires a
 caller to the interface, `WORDSWORTH_KEY_OPERATIONS=service` is a setting
 that would otherwise silently do nothing — so wordsworth refuses to start
 instead, naming that change. Setting it today is only useful for the
@@ -50,7 +50,7 @@ that rolls back undoes a `pseudonymise` or `delete_document` too. The
 service driver commits on its own side before it answers; nothing is
 undone by a later rollback on the caller's side. No caller is wired to the
 service driver yet, so nothing can get this wrong today — but it is the
-first thing `key-service-cutover-switch` has to decide per operation.
+first thing `key-service-cutover-operations` has to decide per operation.
 
 **What the contract does not compare** (the two drivers' known
 differences; see `openspec/changes/key-service-cutover-seam/design.md`
@@ -315,7 +315,7 @@ network isolation.
 
 ## Maintenance mode for the cutover
 
-The switch's migration (`key-service-cutover-switch`) copies wordsworth's key
+The migration (`key-service-cutover-copy`) copies wordsworth's key
 state into this service and verifies the copy; a write of that state during
 the copy would make the copy inconsistent, so there is a mode that pauses
 those writes while reads stay up.
@@ -339,3 +339,40 @@ wordsworth-maintenance on --actor <who>
 wordsworth-maintenance off --actor <who>
 wordsworth-maintenance status
 ```
+
+## Copying wordsworth's key state
+
+`wordsworth-cutover-copy` ([cli.md](../reference/cli.md#wordsworth-cutover-copy))
+is the migration named above. It runs in a pod or shell that holds both
+database credentials and both OpenBao tokens — the only place wordsworth's
+database and the service's meet. That is a residual, not an oversight: a
+bulk route on the service's HTTP API would leave a write surface for keys
+and mappings behind the service token after the cutover, so this command
+holds both credentials for the length of one run instead. Close the shell
+when it is done.
+
+**Rehearse first.** `rehearse --actor <who>` runs the same copy and the same
+six checks against production data, always rolled back — it needs no
+maintenance window. Run it, read its report, and fix what it finds before
+ever running `copy`.
+
+**A check 6 failure (registry complete) is a gap in wordsworth's own
+pseudonym registry**, not a copy bug: run `wordsworth-backfill-pseudonyms`
+and rehearse again.
+
+**A check 4 failure (originals open) during a rehearsal may be a concurrent
+reseal, not a broken copy** — the originals sit in the object store, outside
+wordsworth's read snapshot, so a reseal landing between the snapshot and the
+read of the object makes the sealed bytes differ from what the snapshot's
+key opens. `copy` runs inside the maintenance window, which excludes this;
+`rehearse` does not. Re-run the rehearsal before acting on a check 4
+failure — this is an assumption about the cause, not a measured one.
+
+**`copy --actor <who>` only runs inside the cutover's maintenance window**,
+once `key-service-cutover-operations` is in the deployed image — turn
+maintenance on first ([above](#maintenance-mode-for-the-cutover)). It
+refuses unless the five copied tables in the service's database are empty;
+there is no overwrite and no merge. A second real copy — after an aborted
+one, or a rehearsal's rollback left something unexpected — means recreating
+the service's database first: its schema changes that way until the
+cutover.
