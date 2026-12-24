@@ -27,6 +27,7 @@ from .pipeline import document_domain, get_anonymized_text
 from .states import State
 
 CHECK_NAMES = ("counts", "vault", "mappings", "originals", "domains", "registry")
+_BATCH = 500
 
 
 @dataclass
@@ -100,22 +101,23 @@ def check_vault(wordsworth: Session, service: Session, report: CopyReport) -> No
 def check_mappings(wordsworth: Session, service: Session, *,
                    wordsworth_keys: DurableKeyProvider,
                    service_keys: DurableKeyProvider, report: CopyReport) -> None:
-    """Every ``pii_mappings`` row decrypts to the same value with
-    wordsworth's key and with the service's key for the same ``key_id``. A
-    ``key_id`` missing on either side, or an unwrap that fails, is a failed
-    row."""
+    """Every ``pii_mappings`` row decrypts with wordsworth's key to the same
+    value as the service's copied row with the service's key for its
+    ``key_id``. A row or ``key_id`` missing on either side, or an unwrap or
+    tag failure, is a failed row."""
     result = report.checks["mappings"]
-    rows = wordsworth.execute(select(PiiMapping)).scalars().all()
-    result.checked = len(rows)
-    for row in rows:
+    for row in wordsworth.execute(select(PiiMapping).execution_options(
+            yield_per=_BATCH)).scalars():
+        result.checked += 1
         try:
+            other = service.get(ServicePiiMapping, row.pseudonym)
             ww_plain = decrypt(wordsworth_keys.key(row.key_id).material,
                                row.ciphertext, row.nonce)
-            svc_plain = decrypt(service_keys.key(row.key_id).material,
-                                row.ciphertext, row.nonce)
+            svc_plain = decrypt(service_keys.key(other.key_id).material,
+                                other.ciphertext, other.nonce)
             if ww_plain != svc_plain:
                 result.failed += 1
-        except Exception:
+        except Exception:  # missing row/key, unwrap or tag failure: counted
             result.failed += 1
 
 
@@ -136,11 +138,11 @@ def check_originals(wordsworth: Session, service: Session, *, objects: ObjectSto
             sealed = objects.get_raw(row.object_key)
             ww_key = wordsworth_originals.unwrap(wordsworth, row.object_key)
             svc_key = service_originals.unwrap(service, row.object_key)
-            ww_plain = originals_envelope.open(ww_key.material, ww_key.key_id,
-                                               row.object_key, sealed)
-            svc_plain = originals_envelope.open(svc_key.material, svc_key.key_id,
-                                                row.object_key, sealed)
-            if hashlib.sha256(ww_plain).digest() != hashlib.sha256(svc_plain).digest():
+            # One plaintext at a time: each is hashed and dropped (design.md).
+            digests = [hashlib.sha256(originals_envelope.open(
+                k.material, k.key_id, row.object_key, sealed)).digest()
+                for k in (ww_key, svc_key)]
+            if digests[0] != digests[1]:
                 result.failed += 1
         except Exception:
             result.failed += 1
@@ -181,6 +183,9 @@ def verify_all(wordsworth: Session, service: Session, *, objects: ObjectStore,
                wordsworth_keys: DurableKeyProvider, service_keys: DurableKeyProvider,
                wordsworth_originals: WordsworthDocumentKeys,
                service_originals: ServiceDocumentKeys) -> CopyReport:
+    # Read the copied rows back from the database, not from the identity map
+    # the copy left behind (everything is flushed; nothing is lost).
+    service.expire_all()
     report = CopyReport()
     check_counts(wordsworth, service, report)
     check_vault(wordsworth, service, report)

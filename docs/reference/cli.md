@@ -421,8 +421,11 @@ wordsworth-cutover-copy copy --actor <who>      # commits only if every check pa
 wordsworth-cutover-copy verify                  # the same checks, read-only, no --actor
 ```
 
-Settings read: `WORDSWORTH_DATABASE_URL`, wordsworth's OpenBao settings and
-object-store settings, for wordsworth's side; `KEYSERVICE_DATABASE_URL`,
+Settings read: `WORDSWORTH_DATABASE_URL`, `WORDSWORTH_OPENBAO_URL`,
+`WORDSWORTH_OPENBAO_TOKEN`, `WORDSWORTH_TRANSIT_KEK` and the object-store
+settings (`WORDSWORTH_S3_*`) for wordsworth's side — the database URL, both
+OpenBao settings and both S3 credentials must be set, so the copy never falls
+back to a development default; `KEYSERVICE_DATABASE_URL`,
 `KEYSERVICE_OPENBAO_URL`, `KEYSERVICE_OPENBAO_TOKEN`, `KEYSERVICE_TRANSIT_KEK`
 for the service's.
 

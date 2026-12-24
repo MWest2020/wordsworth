@@ -7,14 +7,20 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime, timezone
 
-from wordsworth import audit, cutover_copy, cutover_copy_keys, originals_envelope, pipeline
+import pytest
+from sqlalchemy.orm import close_all_sessions
+
+from wordsworth import (audit, cutover_copy, cutover_copy_keys, maintenance,
+                        originals_envelope, pipeline)
 from wordsworth.crypto import encrypt
 from wordsworth.document_keys import DocumentKeyRecord as WordsworthDocumentKeyRecord
 from wordsworth.document_keys import DocumentKeys as WordsworthDocumentKeys
 from wordsworth.keys import DurableKeyProvider
 from wordsworth.models import Document, DocumentPseudonym, DocumentText, PiiMapping
+from wordsworth.object_store import InMemoryObjectStore
 from wordsworth.pseudonym_registry import BACKFILLED, MINTED
 from wordsworth.states import State
+from wordsworth.transit import FakeTransit
 from wordsworth.transit import PostgresKeyVaultStore as WordsworthVaultStore
 
 LIVE_TOKEN = "[PERSON:aaaaaaaa]"
@@ -24,6 +30,17 @@ MAPPING_PLAINTEXT = "123456782"
 SEALED_OBJECT_KEY = "documents/live-original"
 UNSEALED_OBJECT_KEY = "documents/legacy-original"
 SEALED_PLAINTEXT = b"the original pdf bytes"
+ROGUE_TOKEN = "[ROGUE:deadbeef]"
+
+
+@pytest.fixture(autouse=True)
+def close_sessions():
+    """Close every session a test left open. A test that opens ``Sides``
+    and fails mid-run would otherwise keep a transaction open, and the next
+    test's ``drop_all`` waits on its locks for ever. Imported by each
+    ``test_cutover_copy_*.py``, so it is active there only."""
+    yield
+    close_all_sessions()
 
 
 @dataclass
@@ -90,3 +107,22 @@ def make_sides(wordsworth_session, service_session, objects, *,
         wordsworth_keys=keys.wordsworth_mappings, service_keys=keys.service_mappings,
         wordsworth_originals=keys.wordsworth_originals,
         service_originals=keys.service_originals)
+
+
+def seeded_sides(session_factory, keyservice_session_factory, *, corrupt=False,
+                 maintenance_on=False):
+    """Seed wordsworth, optionally with an orphan token in the live text
+    (check 6 fails) and maintenance on, and wire fresh ``Sides``. Returns
+    ``(sides, seeded, objects, transit)``."""
+    objects = InMemoryObjectStore()
+    transit = FakeTransit()
+    with session_factory() as s:
+        seeded = seed(s, objects, transit)
+        if corrupt:
+            s.get(DocumentText, seeded.live_id).anonymized_text += f" {ROGUE_TOKEN}"
+        if maintenance_on:
+            maintenance.switch_on(s, actor="mark")
+        s.commit()
+    sides = make_sides(session_factory(), keyservice_session_factory(), objects,
+                       wordsworth_transit=transit, service_transit=transit)
+    return sides, seeded, objects, transit

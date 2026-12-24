@@ -10,28 +10,28 @@ run containers, and check that none of the tests named here skipped.
 
 ## 1. The copy
 
-- [ ] `cutover_copy_tables.py`: the table map of `design.md` (known documents
+- [x] `cutover_copy_tables.py`: the table map of `design.md` (known documents
       with domain and tombstone, vault, mappings, document keys, the registry
       with `copied_minted` / `copied_backfilled`), in batches, `known_documents`
       first. Proved by: a test that seeds wordsworth with a live document, a
       deleted one, a legacy one without a domain in its `register` record,
       minted and backfilled registry rows, a retired and an active key, and a
       sealed and an unsealed key row, copies, and asserts each service row.
-- [ ] `cutover_copy_verify.py`: the six checks of `design.md`, returning a
+- [x] `cutover_copy_verify.py`: the six checks of `design.md`, returning a
       `CopyReport` of counts and failed check names. Proved by
       `tests/test_cutover_copy_mismatch.py`, one test per check with one
       injected mismatch each (a missing row, a changed wrapped key, a mapping
       the service side decrypts differently, an original whose service-side
       key does not open it, a changed domain, a token in a live document's
       text with no registry row), each failing exactly that check.
-- [ ] `cutover_copy_keys.py`: both key paths from the settings in `design.md`,
+- [x] `cutover_copy_keys.py`: both key paths from the settings in `design.md`,
       injectable for tests; verification looks keys up by `key_id` only and
       never mints. Proved by: a test that the service's `key_vault` row count
       is unchanged by a verification, including one with a missing `key_id`.
 
 ## 2. The command
 
-- [ ] `cutover_copy.py` and `cutover_copy_cli.py`, entry point
+- [x] `cutover_copy.py` and `cutover_copy_cli.py`, entry point
       `wordsworth-cutover-copy` with `copy --actor`, `rehearse --actor` and
       `verify`. Proved by tests in `tests/test_cutover_copy_copy.py` (the
       passing paths) and `tests/test_cutover_copy_failure.py` (the refusals
@@ -58,16 +58,16 @@ run containers, and check that none of the tests named here skipped.
       - `verify` after a `copy` exits 0 and writes nothing; after a row is
         changed it exits 1;
       - the service side pointed at wordsworth's database exits 2.
-- [ ] Nothing switches: `key_operations_config._SWITCH_CHANGE` becomes
+- [x] Nothing switches: `key_operations_config._SWITCH_CHANGE` becomes
       `key-service-cutover-operations`, and `service` still refuses to start.
       Proved by: `tests/test_key_operations_config.py` matching the new name.
-- [ ] No value, token or key in output or logs. Proved by
+- [x] No value, token or key in output or logs. Proved by
       `tests/test_cutover_copy_hygiene.py`: a run of each mode, including a
       failing one, with `caplog` and `capsys`, asserts that none of the seeded
       clear values, tokens, key material or the two database passwords
       appears.
 
-- [ ] Test files stay within the cap (the reviewer blocked on a 225-line
+- [x] Test files stay within the cap (the reviewer blocked on a 225-line
       `tests/test_cutover_copy.py`): no file under `tests/` named
       `test_cutover_copy*` or holding the shared helpers exceeds 200 lines, and
       no single `tests/test_cutover_copy.py` remains. Proved by running
@@ -79,9 +79,9 @@ run containers, and check that none of the tests named here skipped.
 
 ## 3. Docs, in the same PR
 
-- [ ] `docs/reference/cli.md`: a `wordsworth-cutover-copy` section (modes,
+- [x] `docs/reference/cli.md`: a `wordsworth-cutover-copy` section (modes,
       settings read, exit codes, the JSON report).
-- [ ] `docs/how-to/key-service.md`: a "Copying wordsworth's key state" section
+- [x] `docs/how-to/key-service.md`: a "Copying wordsworth's key state" section
       (rehearse first; backfill the registry if check 6 fails; `copy` only
       inside the maintenance window of the cutover, once
       `key-service-cutover-operations` is in the deployed image; the residual
@@ -90,12 +90,12 @@ run containers, and check that none of the tests named here skipped.
       on it; recreating the service database for
       a second copy), and the two references to `key-service-cutover-switch`
       updated to the three changes.
-- [ ] `docs/reference/lock-order.md`: the copy's locks (wordsworth 4772 for
+- [x] `docs/reference/lock-order.md`: the copy's locks (wordsworth 4772 for
       its event; service 4781 for the run, 4783 for its event).
-- [ ] `docs/reference/architecture.md`: the three references to
+- [x] `docs/reference/architecture.md`: the three references to
       `key-service-cutover-switch` name `key-service-cutover-copy` (the
       migration) or `key-service-cutover-operations` (the callers).
-- [ ] `src/wordsworth/maintenance.py` docstring: the migration is
+- [x] `src/wordsworth/maintenance.py` docstring: the migration is
       `key-service-cutover-copy`.
 
 Proved by: the CI docs check.

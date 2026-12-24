@@ -47,26 +47,26 @@ class CopyCounts:
 
 
 def _register_info(session: Session) -> dict:
-    """``document_id`` -> ``(ts, domain)`` from each document's one
-    ``register`` record (`pipeline.register`); the default domain for a
-    legacy record with none."""
-    info = {}
+    """``document_id`` -> ``(ts, domain)`` from each document's first
+    ``register`` record, as ``pipeline.document_domain`` reads it; the
+    default domain for a legacy record with none."""
+    info: dict = {}
     for document_id, ts, payload in session.execute(
         select(AuditRecord.document_id, AuditRecord.ts, AuditRecord.payload)
-        .where(AuditRecord.step == "register")
+        .where(AuditRecord.step == "register").order_by(AuditRecord.seq)
     ):
-        info[document_id] = (ts, (payload or {}).get("domain") or DEFAULT_DOMAIN)
+        info.setdefault(document_id,
+                        (ts, (payload or {}).get("domain") or DEFAULT_DOMAIN))
     return info
 
 
 def _deleted_info(session: Session) -> dict:
-    """``document_id`` -> ``ts`` of its (at most one) transition into
-    ``deleted`` -- the state has no way out, so there is never more than
-    one."""
-    return dict(session.execute(
+    """``document_id`` -> ``ts`` of its latest transition into ``deleted``
+    (design.md; ordered by ``seq`` so a later one wins)."""
+    return {document_id: ts for document_id, ts in session.execute(
         select(AuditRecord.document_id, AuditRecord.ts)
         .where(AuditRecord.to_state == State.DELETED.value)
-    ))
+        .order_by(AuditRecord.seq))}
 
 
 def _flush_batch(session: Session, batch: list) -> None:

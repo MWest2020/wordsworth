@@ -34,6 +34,7 @@ _TARGET_TABLES = ("known_documents", "document_tokens", "key_vault",
                   "pii_mappings", "document_keys")
 
 Mode = Literal["copy", "rehearse", "verify"]
+_SNAPSHOT = {"isolation_level": "REPEATABLE READ", "postgresql_readonly": True}
 
 
 class CutoverRefused(Exception):
@@ -43,9 +44,11 @@ class CutoverRefused(Exception):
 class CutoverCheckFailed(Exception):
     """Exit 1: a check failed. Carries the report so the caller can print it."""
 
-    def __init__(self, report: cutover_copy_verify.CopyReport):
+    def __init__(self, report: cutover_copy_verify.CopyReport,
+                 tables: dict | None = None):
         super().__init__(f"checks failed: {report.failed_checks}")
         self.report = report
+        self.tables = tables
 
 
 class WordsworthCommitFailed(Exception):
@@ -106,7 +109,11 @@ def run(sides: Sides, *, mode: Mode, actor: str | None = None) -> dict:
     ``CutoverCheckFailed`` (exit 1, carries the report) or
     ``WordsworthCommitFailed`` (exit 1); returns the JSON-able report dict
     on success."""
+    # wordsworth: one REPEATABLE READ, read-only snapshot for every read
+    # (design.md "Transactions and locks"); verify is read-only on both sides.
+    sides.wordsworth.connection(execution_options=_SNAPSHOT)
     if mode == "verify":
+        sides.service.connection(execution_options={"postgresql_readonly": True})
         report = _verify(sides)
         if not report.ok:
             raise CutoverCheckFailed(report)
@@ -130,11 +137,12 @@ def run(sides: Sides, *, mode: Mode, actor: str | None = None) -> dict:
     if mode == "rehearse" or not report.ok:
         sides.service.rollback()
         if not report.ok:
-            raise CutoverCheckFailed(report)
+            raise CutoverCheckFailed(report, result["tables"])
         return result
 
-    # mode == "copy", every check passed: append the window event on each
-    # side, in the order design.md "Transactions and locks" fixes.
+    # mode == "copy", every check passed: the window event on each side, in
+    # the order of design.md "Transactions and locks": append the service's,
+    # append wordsworth's, commit the service, commit wordsworth.
     service_event = keyservice_lifecycle.append_lifecycle(
         sides.service, action=CUTOVER_COPIED_ACTION, actor=actor,
         payload={**table_counts.as_dict(),
@@ -142,13 +150,16 @@ def run(sides: Sides, *, mode: Mode, actor: str | None = None) -> dict:
                 "lifecycle_head_hash": lifecycle_head_hash,
                 "audit_head_seq": audit_head_seq,
                 "audit_head_hash": audit_head_hash})
-    sides.service.commit()
-
+    # A fresh READ COMMITTED transaction: under REPEATABLE READ the snapshot
+    # would predate the chain lock (4772) and miss a head committed meanwhile.
+    sides.wordsworth.connection(execution_options={
+        "isolation_level": "READ COMMITTED", "postgresql_readonly": False})
     key_audit_pg.append(
         sides.wordsworth, action=CUTOVER_COPIED_ACTION, actor=actor,
         payload={**table_counts.as_dict(),
                 "service_event_seq": service_event.seq,
                 "service_event_hash": service_event.hash})
+    sides.service.commit()
     try:
         sides.wordsworth.commit()
     except Exception as exc:

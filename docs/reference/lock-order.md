@@ -172,7 +172,12 @@ that chain. On wordsworth's side the read that the copy and its checks run
 against takes no lock (one `REPEATABLE READ` snapshot); only the
 `cutover_copied` event appended on success takes a lock, the key-lifecycle
 lock (4772) `key_audit_pg.append` always takes, in a second, short
-transaction opened after the read-only one closes.
+transaction opened after the read-only one closes. That append happens while
+the service's transaction is still open (design.md: append the service's
+event, append wordsworth's, commit the service, commit wordsworth), so the
+command holds 4781 and 4783 in one database while it waits for 4772 in the
+other. It cannot deadlock: advisory locks are per database, and no other
+process holds a lock in both.
 
 ## Testing a lock order
 

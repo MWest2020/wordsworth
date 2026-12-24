@@ -6,17 +6,16 @@ from __future__ import annotations
 
 from sqlalchemy import func, select
 
-from wordsworth import cutover_copy, key_audit_export, key_audit_pg
+from wordsworth import cutover_copy, cutover_copy_cli, key_audit_export, key_audit_pg
 from wordsworth.audit_export import InMemoryWormStore
 from wordsworth.keyservice import lifecycle as keyservice_lifecycle
 from wordsworth.keyservice.models import (DocumentKeyRecord, DocumentToken,
                                           KeyVaultRecord, KnownDocument, PiiMapping)
-from wordsworth.object_store import InMemoryObjectStore
-from wordsworth.states import State
-from wordsworth.transit import FakeTransit
+from wordsworth.models import AuditRecord
 
 from cutover_copy_support import (MAPPING_PSEUDONYM, SEALED_OBJECT_KEY,
-                                  UNSEALED_OBJECT_KEY, make_sides, seed)
+                                  UNSEALED_OBJECT_KEY, make_sides, seeded_sides)
+from cutover_copy_support import close_sessions  # noqa: F401 -- autouse
 
 _TARGET_TABLES = (KnownDocument, DocumentToken, KeyVaultRecord, PiiMapping, DocumentKeyRecord)
 
@@ -26,24 +25,30 @@ def _count(session, model) -> int:
 
 
 def _seeded(session_factory, keyservice_session_factory):
-    objects = InMemoryObjectStore()
-    transit = FakeTransit()
-    with session_factory() as s:
-        seeded = seed(s, objects, transit)
-        s.commit()
-    sides = make_sides(session_factory(), keyservice_session_factory(), objects,
-                       wordsworth_transit=transit, service_transit=transit)
-    return sides, seeded, objects, transit
+    """A clean seed with maintenance on, as a real ``copy`` requires."""
+    return seeded_sides(session_factory, keyservice_session_factory, maintenance_on=True)
+
+
+def _state(session_factory, keyservice_session_factory) -> dict:
+    """Row counts on both sides, chains included."""
+    with session_factory() as ww, keyservice_session_factory() as svc:
+        state = {m.__name__: _count(svc, m) for m in _TARGET_TABLES}
+        state["svc_lifecycle"] = _count(svc, keyservice_lifecycle.KeyLifecycleEvent)
+        state["ww_lifecycle"] = _count(ww, key_audit_pg.KeyLifecycleEvent)
+        state["ww_audit"] = _count(ww, AuditRecord)
+    return state
 
 
 def test_rehearse_clean_seed_exits_ok_and_rolls_back(session_factory, keyservice_session_factory):
     sides, _, _, _ = _seeded(session_factory, keyservice_session_factory)
+    before = _state(session_factory, keyservice_session_factory)
     result = cutover_copy.run(sides, mode="rehearse", actor="mark")
     assert result["committed"] is False
     assert result["failed_checks"] == []
-    with keyservice_session_factory() as check:
-        for model in _TARGET_TABLES:
-            assert _count(check, model) == 0
+    assert result["tables"]["known_documents"] == 3
+    after = _state(session_factory, keyservice_session_factory)
+    assert after == before
+    assert all(after[m.__name__] == 0 for m in _TARGET_TABLES)
 
 
 def test_copy_clean_seed_commits_and_copies_every_table(session_factory, keyservice_session_factory):
@@ -74,7 +79,8 @@ def test_copy_clean_seed_commits_and_copies_every_table(session_factory, keyserv
         assert unsealed_row.sealed_at is None
 
         sources = dict(check.execute(
-            select(DocumentToken.source, func.count()).group_by(DocumentToken.source)))
+            select(DocumentToken.source, func.count())
+            .group_by(DocumentToken.source)).tuples().all())
         assert sources == {"copied_minted": 1, "copied_backfilled": 1}
 
 
@@ -136,3 +142,15 @@ def test_cutover_copied_range_exports_and_verifies(session_factory, keyservice_s
         stored = store.get(res.object_key).decode()
         assert key_audit_pg.verify_jsonl(stored) == (True, None)
         assert cutover_copy.CUTOVER_COPIED_ACTION in stored
+
+
+def test_verify_after_a_changed_row_exits_1(session_factory, keyservice_session_factory):
+    sides, seeded, objects, transit = _seeded(session_factory, keyservice_session_factory)
+    cutover_copy.run(sides, mode="copy", actor="mark")
+    with keyservice_session_factory() as svc:
+        svc.get(KnownDocument, seeded.live_id).domain = "somewhere-else"
+        svc.commit()
+
+    verify_sides = make_sides(session_factory(), keyservice_session_factory(), objects,
+                              wordsworth_transit=transit, service_transit=transit)
+    assert cutover_copy_cli.main(["verify"], sides=verify_sides) == 1

@@ -15,6 +15,7 @@ from wordsworth.object_store import InMemoryObjectStore
 from wordsworth.transit import FakeTransit
 
 from cutover_copy_support import BACKFILLED_TOKEN, MAPPING_PSEUDONYM, SEALED_OBJECT_KEY, seed
+from cutover_copy_support import close_sessions  # noqa: F401 -- autouse
 
 
 def _copied(session_factory, keyservice_session_factory, *, before_copy=None):

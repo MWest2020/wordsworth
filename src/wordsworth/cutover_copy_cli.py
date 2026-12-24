@@ -8,10 +8,17 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 
-from . import cutover_copy
+from . import cutover_copy, cutover_copy_tables
 from .keyservice import db as keyservice_db
+
+
+#: wordsworth's settings have dev defaults; the copy must not fall back to one.
+_REQUIRED_WORDSWORTH = ("WORDSWORTH_DATABASE_URL", "WORDSWORTH_OPENBAO_URL",
+                        "WORDSWORTH_OPENBAO_TOKEN", "WORDSWORTH_S3_ACCESS_KEY",
+                        "WORDSWORTH_S3_SECRET_KEY")
 
 
 def _build_sides() -> cutover_copy.Sides:
@@ -19,15 +26,18 @@ def _build_sides() -> cutover_copy.Sides:
     from .db import make_engine as wordsworth_make_engine
     from .db import make_session_factory as wordsworth_make_session_factory
     from .keyservice.config import settings as keyservice_settings
-    from .object_store import S3ObjectStore
+    from .object_store_s3 import S3ObjectStore
 
-    keyservice_db.check_refuse_to_start(keyservice_settings.database_url)
+    for name in _REQUIRED_WORDSWORTH:  # no default fallback for the source side
+        if not os.environ.get(name):
+            raise keyservice_db.RefuseToStart(f"{name} is unset or empty")
+    # The settings first, then rule 3, which connects to the service's database.
     keyservice_db.check_openbao_refuse_to_start(
         keyservice_settings.openbao_url, keyservice_settings.openbao_token)
+    keyservice_db.check_refuse_to_start(keyservice_settings.database_url)
 
-    wordsworth_engine = wordsworth_make_engine().execution_options(
-        isolation_level="REPEATABLE READ")
-    wordsworth_session = wordsworth_make_session_factory(wordsworth_engine)()
+    # Isolation is set per transaction by cutover_copy.run, not on the engine.
+    wordsworth_session = wordsworth_make_session_factory(wordsworth_make_engine())()
     service_session = keyservice_db.make_session_factory(
         keyservice_db.make_engine(keyservice_settings.database_url))()
 
@@ -77,11 +87,15 @@ def main(argv: list[str] | None = None, *, sides: cutover_copy.Sides | None = No
             print(str(exc), file=sys.stderr)
             return 2
         except cutover_copy.CutoverCheckFailed as exc:
-            print(json.dumps({"mode": args.mode, "committed": False,
+            tables = {"tables": exc.tables} if exc.tables is not None else {}
+            print(json.dumps({"mode": args.mode, **tables, "committed": False,
                               **exc.report.as_dict()}, default=str))
             return 1
         except cutover_copy.WordsworthCommitFailed as exc:
-            print(str(exc), file=sys.stderr)
+            print(f"wordsworth commit failed after the service's: {exc}", file=sys.stderr)
+            return 1
+        except cutover_copy_tables.UnknownPseudonymSource as exc:
+            print(f"document_pseudonyms.source not mapped: {exc}", file=sys.stderr)
             return 1
     finally:
         sides.wordsworth.close()
