@@ -146,3 +146,34 @@ def test_a_budget_past_the_generators_window_is_refused(monkeypatch):
     idx, emb = _index()
     with pytest.raises(ValueError):
         rag_sources.sources("iets", idx, emb, 5, only=["ds-short"])
+
+
+def test_a_null_stored_vector_is_an_error():
+    with pytest.raises(ask_sources.PassageMismatch):
+        ask_sources.from_texts({"a": "boom"}, {"a": [[0.0, 0.0]]})
+
+
+def test_a_vector_ranking_over_a_passage_without_vector_is_an_error():
+    ps = ask_sources.from_texts({"a": "boom"}, None)
+    with pytest.raises(ask_sources.PassageMismatch):
+        ask_sources.fuse(ps, "boom", [1.0, 0.0], 10)
+
+
+def test_no_hits_is_no_sources(monkeypatch):
+    monkeypatch.setenv("WORDSWORTH_ASK_SOURCES", "passages")
+    assert rag_sources.sources("niets", InMemoryIndex(), DeterministicEmbedder(dim=64), 3) == []
+
+
+def test_rerank_reads_at_least_k_candidates(monkeypatch):
+    monkeypatch.setenv("WORDSWORTH_ASK_SOURCES", "passages")
+    monkeypatch.setenv("WORDSWORTH_RERANK", "on")
+    monkeypatch.setenv("WORDSWORTH_RERANK_CANDIDATES", "1")
+    seen = []
+
+    class Count:
+        def scores(self, query, texts):
+            seen.append(len(texts))
+            return [0.0] * len(texts)
+    idx, emb = _index()
+    rag_sources.sources("windpark boom parkeervergunningen", idx, emb, 3, reranker=Count())
+    assert seen and seen[0] >= 3

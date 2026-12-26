@@ -20,6 +20,7 @@ many minutes, not seconds.
 from __future__ import annotations
 
 import json
+import math
 import urllib.request
 from typing import Protocol, runtime_checkable
 
@@ -68,7 +69,7 @@ class HttpReranker:
             by_index = {int(r["index"]): float(r["relevance_score"]) for r in results}
         except Exception as exc:          # network, timeout, HTTP, bad body
             raise RerankError(f"rerank failed: {type(exc).__name__}") from exc
-        if sorted(by_index) != list(range(len(texts))):
+        if len(results) != len(texts) or sorted(by_index) != list(range(len(texts))):
             raise RerankError(f"rerank scored {len(by_index)} of {len(texts)} candidates")
         return [by_index[i] for i in range(len(texts))]
 
@@ -87,4 +88,7 @@ def rerank(reranker: Reranker, query: str, texts: list[str]) -> list[int]:
     s = reranker.scores(query, texts)
     if len(s) != len(texts):
         raise RerankError(f"rerank scored {len(s)} of {len(texts)} candidates")
+    if not all(math.isfinite(x) for x in s):
+        # A NaN sorts anywhere; an order built on it is no order.
+        raise RerankError("rerank gave a score that is not a finite number")
     return sorted(range(len(texts)), key=lambda i: (-s[i], i))

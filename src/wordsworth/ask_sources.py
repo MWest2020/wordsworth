@@ -54,6 +54,9 @@ def from_texts(texts: dict[str, str], vectors: dict[str, list[list[float]]] | No
         if vectors is not None and parts and (vecs is None or len(vecs) != len(parts)):
             raise PassageMismatch(f"{len(vecs or [])} stored passages for "
                                   f"{len(parts)} in the text")
+        for v in vecs or ():
+            if not v or not any(v):
+                raise PassageMismatch("an empty or null stored passage vector")
         ctx = (contexts or {}).get(doc_id)
         for n, p in enumerate(parts):
             out.append(Passage(doc_id, n, p, f"{ctx}\n\n{p}" if ctx else p,
@@ -75,9 +78,13 @@ def fuse(passages: list[Passage], query: str, query_vector: list[float] | None,
     lex = lexical.Pool([p.match_text for p in passages]).ranked(query, limit)
     lists = [[str(i) for i in lex]]
     if query_vector is not None:
-        with_vec = [i for i, p in enumerate(passages) if p.vector]
-        sims = {i: cosine(query_vector, passages[i].vector) for i in with_vec}
-        lists.append([str(i) for i in sorted(with_vec, key=lambda i: (-sims[i], i))[:limit]])
+        # A passage without a vector would be ranked by BM25 alone next to
+        # passages ranked by both: `from_texts` with vectors never makes one.
+        if any(p.vector is None for p in passages):
+            raise PassageMismatch("a passage without a vector in a vector ranking")
+        sims = [cosine(query_vector, p.vector) for p in passages]
+        order = sorted(range(len(passages)), key=lambda i: (-sims[i], i))
+        lists.append([str(i) for i in order[:limit]])
     return [passages[int(i)] for i in fuse_ranked_ids(lists)[:limit]]
 
 

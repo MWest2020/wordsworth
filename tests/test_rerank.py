@@ -56,3 +56,19 @@ def test_rerank_orders_by_score_and_keeps_ties_in_place():
 def test_clip():
     assert rr.clip("a b c", 0) == "a b c"
     assert rr.clip("a b c", 2) == "a b"
+
+
+def test_duplicate_indices_are_an_error(monkeypatch):
+    _serve(monkeypatch, [{"index": 0, "relevance_score": 1.0},
+                         {"index": 0, "relevance_score": 2.0},
+                         {"index": 1, "relevance_score": 0.5}])
+    with pytest.raises(rr.RerankError):
+        rr.HttpReranker("http://x").scores("q", ["a", "b"])
+
+
+def test_a_score_that_is_not_a_number_is_an_error():
+    class Nan:
+        def scores(self, query, texts):
+            return [float("nan")] * len(texts)
+    with pytest.raises(rr.RerankError):
+        rr.rerank(Nan(), "q", ["a", "b"])

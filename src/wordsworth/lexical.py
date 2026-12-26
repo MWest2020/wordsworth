@@ -73,7 +73,7 @@ class Pool:
     def _field(self, f: int, query: list[str]) -> list[float]:
         counts, lengths, avg = self._fields[f], self._lengths[f], self._avg[f] or 1.0
         scores = [0.0] * self.size
-        for term in set(query):
+        for term in dict.fromkeys(query):     # first-seen order: same sum every run
             df = sum(1 for c in counts if term in c)
             if not df:
                 continue
