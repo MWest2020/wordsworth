@@ -18,7 +18,7 @@ def summary(rows, lengths):
     out = {}
     for name, rs in groups.items():
         out[name] = {"n": len(rs)}
-        for key in ("recall@8", "passage@8", "stage1", "words", "docs"):
+        for key in ("recall@8", "passage@8", "window@8", "stage1", "words", "docs"):
             vals = [r[key] for r in rs if r.get(key) is not None]
             out[name][key] = round(statistics.mean(vals), 3) if vals else None
     for key in ("retrieve_s", "rerank_s"):

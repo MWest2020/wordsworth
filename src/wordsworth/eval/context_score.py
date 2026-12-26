@@ -20,6 +20,7 @@ import time
 import numpy as np
 
 from .. import ask_sources, lexical, summaries
+from ..rag_sources import _PER_SOURCE, CHARS_PER_TOKEN, GENERATOR_CONTEXT
 from ..rerank import HttpReranker
 from ..rrf import fuse_ranked_ids
 from .context_metrics import invented, summary
@@ -109,6 +110,23 @@ def _words(ranking):
     return sum(len(_TEXTS[d].split()) for d in ranking[:K])
 
 
+def in_window(ranking) -> set[str]:
+    """Of the top-K whole documents, those with any text inside the window.
+
+    Ollama cuts a prompt longer than its window by keeping its first few
+    tokens and its *end* (llama.cpp's ``n_keep``; seen in the agent host's log
+    as ``n_keep = 4``), so the sources that survive are the last ones, and the
+    instructions before them go. An estimate: tokens as characters / 2.8 plus
+    the per-source overhead (`rag_sources`), the window the generator's."""
+    room, kept = GENERATOR_CONTEXT, set()
+    for d in reversed(ranking[:K]):
+        if room <= 0:
+            break
+        kept.add(d)
+        room -= len(_TEXTS[d]) / CHARS_PER_TOKEN + _PER_SOURCE
+    return kept
+
+
 def _run(fn, queries, lengths):
     rows = []
     for qid, (q, rel) in queries.items():
@@ -118,6 +136,8 @@ def _run(fn, queries, lengths):
         rows.append({"qid": qid, "rel": rel,
                      "recall@8": recall_at_k(r["ranking"], qrels, 8),
                      "passage@8": (len(rel & r["model_docs"]) / len(rel)) if "model_docs" in r else None,
+                     "window@8": (None if "model_docs" in r
+                                  else len(rel & in_window(r["ranking"])) / len(rel)),
                      "stage1": (len(rel & r["stage1"]) / len(rel)) if "stage1" in r else None,
                      "words": r.get("words") if "words" in r else _words(r["ranking"]),
                      "docs": r.get("docs"), "retrieve_s": r.get("retrieve_s"),

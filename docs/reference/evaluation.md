@@ -448,3 +448,28 @@ the sources) and `docs` (how many documents the 8 passages come from), plus
 the cost of every model call and the share of context words that do not occur
 in the document. Results: `openspec/changes/contextual-passages-and-rerank/tasks.md`,
 section 4.
+
+Outcome, 2026-12-26 (agent host, 194 documents; passage configurations judged
+on `passage@8`, what reaches the model; full table in tasks.md 4.1):
+
+| configuration | short | middle | long |
+|---|---|---|---|
+| BM25 alone, recall@8 (reference) | 0.731 | 0.933 | 0.882 |
+| production (RRF, document kNN), recall@8 | 0.731 | 0.933 | 0.824 |
+| passages, no context, passage@8 | 0.731 | 0.833 | 0.824 |
+| passages, extractive summary as context, passage@8 | 0.808 | 0.833 | 0.853 |
+| passages, LLM context in BM25, passage@8 | 0.731 | 0.833 | 0.824 |
+| passages, rerank 10 candidates x 40 words, passage@8 | 0.731 | 0.833 | 0.794 |
+
+No configuration reaches BM25's middle and long thirds: the 20 documents of
+stage 1 hold the right one for 0.933 / 0.912 at most, and the passage stage
+loses some of those. The LLM context adds nothing over the bare passages, and
+six of ten hand-read contexts state something their document does not
+support. The extractive summary as context (no model) is the best variant. The
+affordable reranker (14 s median) does not help. In this pool the production
+ranking is almost as good as BM25, so the harness does not reproduce the
+October gap on the full index.
+
+What the passage sources do change is the size of what the model reads: about
+1,460 words against about 6,400 for eight whole documents, which do not fit the
+generator's 4,096-token window (wordsworth #653).
