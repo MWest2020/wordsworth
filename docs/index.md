@@ -75,6 +75,8 @@ under `openspec/`.
     column path: profiles, per-attribute/per-record, NEN 7524-style output.
   - [pdf-redaction](how-to/pdf-redaction.md) — the redacted/reveal PDF
     endpoints, the `stale`/`value-not-located` responses, how it is built.
+  - [`/ask` over passages](how-to/ask-passages-and-rerank.md) — passage
+    sources, a local reranker and whole small dossiers; all off by default.
   - [local demo](how-to/local-demo.md) — one command serves the console on
     synthetic data with in-process stand-ins; proves pages, not detection or ranking.
   - [film](how-to/film.md) — the proof-gated explainer film: a claim is in it only
