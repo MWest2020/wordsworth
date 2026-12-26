@@ -92,7 +92,7 @@ wordsworth ingest ./corpus --batch 5                 # smaller batches (slow CPU
 wordsworth ingest ./corpus --all                     # upload every file, not just *.pdf
 wordsworth search "vergunning"                       # BM25
 wordsworth hybrid "vergunning"                       # BM25 + vector (relevance)
-wordsworth ask "wat zijn de kosten?"                 # RAG answer via the local LLM
+wordsworth ask "wat zijn de kosten?" --dossier alle  # RAG answer via the local LLM
 wordsworth state <document-id>                       # current pipeline state
 wordsworth meta <document-id>                        # duration, PII counts, step trail
 ```

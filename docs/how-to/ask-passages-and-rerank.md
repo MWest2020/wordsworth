@@ -53,8 +53,8 @@ request fails with a generation error rather than returning that answer. To
 check nothing is cut, look for `truncating input prompt` with `keep=5` in the
 Ollama pod log (`keep=1` lines are bge-m3 embeddings).
 
-`/ask` also takes an optional `dossier` (names, or `alle`), resolved as
-`/search` resolves it. Without it `/ask` searches every dossier, as before.
+`/ask` requires a `dossier` (names, or `alle`), resolved as `/search`
+resolves it; without it the answer is a 400 (change `ask-requires-dossier`).
 
 ## What has to be true before `passages` works
 

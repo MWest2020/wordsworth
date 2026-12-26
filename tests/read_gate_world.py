@@ -124,7 +124,7 @@ def request_for(world: World, method: str, path: str) -> tuple[str, dict]:
     spec = {
         ("GET", "/search"): {"params": {"q": "parkeervergunning", "dossier": name}},
         ("GET", "/hybrid"): {"params": {"q": _Q, "dossier": name}},
-        ("GET", "/ask"): {"params": {"q": _Q}},
+        ("GET", "/ask"): {"params": {"q": _Q, "dossier": name}},
         ("GET", "/export/ranking.csv"): {"params": {"query": "parkeervergunning"}},
         ("POST", "/documents/{document_id}/feedback"): {
             "json": {"kind": "fn", "type": "PERSON"}},

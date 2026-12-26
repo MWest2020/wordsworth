@@ -28,7 +28,7 @@ def ask(
     only: list[str] | None = None,
     reranker: Reranker | None = None,
 ) -> Answer:
-    # ``only``: the dossier scope, None for every dossier (today's /ask). Which
+    # ``only``: the dossier scope, None for every dossier (`dossier=alle`). Which
     # sources, and how they are chosen, is `rag_sources` (all off by default).
     # The window of the generator that will answer (an OllamaGenerator built
     # by hand may differ from the settings). A question that cannot fit is

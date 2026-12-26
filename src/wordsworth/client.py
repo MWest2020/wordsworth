@@ -399,7 +399,8 @@ def _cmd_hybrid(args) -> int:
 
 def _cmd_ask(args) -> int:
     # RAG answer: local LLM over CPU can be slow → generous timeout.
-    print(json.dumps(_get(args.url, "/ask", {"q": args.query, "k": args.k},
+    print(json.dumps(_get(args.url, "/ask", {"q": args.query, "k": args.k,
+                                             "dossier": args.dossier},
                           timeout=610), indent=2))
     return 0
 
@@ -593,6 +594,8 @@ def main(argv: list[str] | None = None) -> int:
     pa = sub.add_parser("ask", help="RAG question answering (local LLM)")
     pa.add_argument("query")
     pa.add_argument("--k", type=int, default=5, help="passages to retrieve")
+    pa.add_argument("--dossier", required=True,
+                    help="dossier to ask over, or 'alle' for every dossier")
     pa.set_defaults(func=_cmd_ask)
 
     pst = sub.add_parser("state", help="pipeline state of a document")

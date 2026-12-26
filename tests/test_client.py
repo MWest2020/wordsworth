@@ -189,3 +189,18 @@ def test_export_ranking_downloads_csv(tmp_path, monkeypatch):
     assert seen["url"].startswith("http://api/export/ranking.csv?")
     assert "query=parkeren" in seen["url"]
     assert out.read_bytes().startswith(b"rank,document_id")
+
+
+def test_ask_sends_the_required_dossier(monkeypatch):
+    seen = {}
+    monkeypatch.setattr(client, "_get", lambda base, path, params=None, timeout=30:
+                        seen.update(path=path, params=params) or {"answer": "x"})
+    assert main(["--url", "http://api", "ask", "wat kost het?", "--dossier", "zaak"]) == 0
+    assert seen == {"path": "/ask", "params": {"q": "wat kost het?", "k": 5, "dossier": "zaak"}}
+
+
+def test_ask_without_a_dossier_is_refused_by_the_cli():
+    import pytest
+
+    with pytest.raises(SystemExit):
+        main(["--url", "http://api", "ask", "wat kost het?"])

@@ -108,7 +108,7 @@ kept `wordsworth-ingest` (the batch-ingest Job) from starting between
 | `wordsworth ingest <path>` | Upload a PDF file, or every PDF under a directory, to `POST /ingest`. |
 | `wordsworth search <query> [--size N]` | Lexical (BM25) search (`GET /search`). |
 | `wordsworth hybrid <query> [--size N]` | Hybrid BM25 + vector relevance search (`GET /hybrid`). |
-| `wordsworth ask <query> [--k N]` | RAG answer with citations via the local LLM (`GET /ask`). |
+| `wordsworth ask <query> --dossier NAME [--k N]` | RAG answer with citations via the local LLM (`GET /ask`); `--dossier` is required, `alle` for every dossier. |
 | `wordsworth state <document-id>` | Pipeline state of a document (`GET /documents/{id}/state`). |
 | `wordsworth meta <document-id>` | Full metadata: duration, PII counts, step trail (`GET /documents/{id}`). |
 | `wordsworth config [--url … --batch … --timeout …] [--show]` | Show or set persistent defaults. |
