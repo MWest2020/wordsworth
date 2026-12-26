@@ -28,7 +28,7 @@ def ask(
     only: list[str] | None = None,
     reranker: Reranker | None = None,
 ) -> Answer:
-    # ``only``: the dossier scope, None for every dossier (today's /ask). Which
+    # ``only``: the dossier scope, None for every dossier (`dossier=alle`). Which
     # sources, and how they are chosen, is `rag_sources` (all off by default).
     sources = choose_sources(query, index, embedder, k, only=only, reranker=reranker)
     # Sized to the model's window before the call: Ollama would cut an

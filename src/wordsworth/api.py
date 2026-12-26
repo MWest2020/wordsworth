@@ -1058,13 +1058,14 @@ def create_app(
                          dependencies=[Depends(gates.corpus_read)])
                 def ask(q: str, k: int = 5, dossier: str | None = None) -> dict:
                     """Retrieve top-k passages and answer with the local LLM
-                    (no cloud in the critical path). ``dossier`` is optional
-                    and only narrows, resolved as for ``/search``; without it
-                    every dossier is searched, as before."""
+                    (no cloud in the critical path). ``dossier`` is required, as
+                    for ``/search``: names, or ``alle`` for every dossier;
+                    leaving it out is a 400 before anything is retrieved
+                    (change ask-requires-dossier)."""
                     from .prompt_budget import PromptTooLong
                     from .rag import ask as run_ask
 
-                    only = _scope(dossier) if dossier is not None else None
+                    only = _scope(dossier)
                     try:
                         answer = run_ask(q, search_index, embedder, generator, k=k, only=only)
                     except PromptTooLong as exc:
