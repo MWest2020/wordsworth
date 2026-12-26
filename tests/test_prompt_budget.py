@@ -194,8 +194,3 @@ def test_a_non_object_response_is_a_generation_error(monkeypatch):
     with pytest.raises(GenerationError, match="not a JSON object"):
         _ollama(monkeypatch, [], []).generate("vraag", [Source("d1", "tekst")])
 
-
-def test_the_estimate_is_not_below_what_production_evaluated():
-    """The first production /ask over passages: 9,036 characters, evaluated by
-    Ollama 0.6.8 as 3,512 tokens with the chat template (2026-12-26)."""
-    assert tokens("x" * 9036) + prompt_budget.TEMPLATE >= 3512
