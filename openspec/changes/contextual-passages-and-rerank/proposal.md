@@ -91,8 +91,8 @@ are higher than the production index's and are compared only with each other.
    threads (the cluster's Ollama pods have two).
 5. **Ingest cost** stated per document (median and p95 CPU seconds, two
    threads); a context kind is proposed for production only if a backfill of
-   the production corpus (about 800 documents) fits in 8 hours on one Ollama
-   instance.
+   the production corpus (415 live documents on 22 Dec 2026) fits in 8 hours
+   on one Ollama instance.
 6. **Contexts that are true**: at most 1 in 10 hand-read contexts states
    something its document does not support. The share of context words that
    do not occur in the document is reported next to it.
