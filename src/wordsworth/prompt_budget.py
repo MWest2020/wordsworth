@@ -20,7 +20,6 @@ when the prompt reached the window anyway.
 """
 from __future__ import annotations
 
-import math
 from dataclasses import dataclass, field
 
 from .generator import Source, _prompt
@@ -61,8 +60,15 @@ class Fit:
 
 
 def tokens(text: str) -> int:
-    """Estimated tokens of ``text`` for the local model."""
-    return math.ceil(len(text) / CHARS_PER_TOKEN)
+    """Estimated tokens of ``text`` for the local model: characters / 2.8,
+    rounded up, in integers (5/14) so no float rounding can push a fitted
+    prompt one token past its limit."""
+    return (len(text) * 5 + 13) // 14
+
+
+def _chars(room: int) -> int:
+    """The most characters that `tokens` counts as at most ``room``."""
+    return room * 14 // 5
 
 
 def _cut(text: str, chars: int) -> str:
@@ -72,13 +78,38 @@ def _cut(text: str, chars: int) -> str:
     return head[:space] if space > chars // 2 else head
 
 
-def fit(query: str, sources: list[Source], num_ctx: int, num_predict: int) -> Fit:
+def _limit(num_ctx: int, num_predict: int) -> int:
+    """Tokens the prompt may take. A window that cannot hold the instructions,
+    one useful source and the answer is a configuration error (a 500), not
+    the caller's question (a 422); an unbounded answer would leave no limit."""
+    if num_predict <= 0:
+        raise ValueError(f"WORDSWORTH_LLM_NUM_PREDICT must be positive, not {num_predict}: "
+                         "an unbounded answer leaves the prompt no room it can be sized to")
     limit = num_ctx - num_predict
+    floor = tokens(_prompt("", [])) + TEMPLATE + PER_SOURCE + MIN_CUT
+    if limit < floor:
+        raise ValueError(f"WORDSWORTH_LLM_NUM_CTX={num_ctx} less WORDSWORTH_LLM_NUM_PREDICT="
+                         f"{num_predict} leaves {limit} tokens; the instructions and one "
+                         f"source need at least {floor}")
+    return limit
+
+
+def check_question(query: str, num_ctx: int, num_predict: int) -> None:
+    """Refuse, before any retrieval, a question that leaves no room for the
+    answer and one useful source."""
+    limit = _limit(num_ctx, num_predict)
     used = tokens(_prompt(query, [])) + TEMPLATE
-    if used > limit:
+    if used + PER_SOURCE + MIN_CUT > limit:
         raise PromptTooLong(
             f"the question is too long for the model's window: about {used} tokens with "
-            f"the instructions, {limit} available ({num_ctx} less {num_predict} for the answer)")
+            f"the instructions, {limit} available ({num_ctx} less {num_predict} for the "
+            f"answer), and a source needs room too")
+
+
+def fit(query: str, sources: list[Source], num_ctx: int, num_predict: int) -> Fit:
+    check_question(query, num_ctx, num_predict)
+    limit = _limit(num_ctx, num_predict)
+    used = tokens(_prompt(query, [])) + TEMPLATE
     kept: list[Source] = []
     cut: str | None = None
     for source in sources:
@@ -89,7 +120,7 @@ def fit(query: str, sources: list[Source], num_ctx: int, num_predict: int) -> Fi
             continue
         room = limit - used - PER_SOURCE
         if room >= MIN_CUT:
-            text = _cut(source.text, int(room * CHARS_PER_TOKEN))
+            text = _cut(source.text, _chars(room))
             kept.append(Source(source.document_id, text))
             used += tokens(text) + PER_SOURCE
             cut = source.document_id

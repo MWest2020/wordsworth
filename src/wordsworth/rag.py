@@ -30,11 +30,17 @@ def ask(
 ) -> Answer:
     # ``only``: the dossier scope, None for every dossier (today's /ask). Which
     # sources, and how they are chosen, is `rag_sources` (all off by default).
+    # The window of the generator that will answer (an OllamaGenerator built
+    # by hand may differ from the settings). A question that cannot fit is
+    # refused before anything is retrieved.
+    num_ctx = getattr(generator, "num_ctx", None) or ask_settings.num_ctx
+    num_predict = getattr(generator, "num_predict", None) or settings.llm_num_predict
+    prompt_budget.check_question(query, num_ctx, num_predict)
     sources = choose_sources(query, index, embedder, k, only=only, reranker=reranker)
     # Sized to the model's window before the call: Ollama would cut an
     # over-long prompt silently, from the front (#653). What is dropped is
     # reported, and only what was sent can be cited.
-    fitted = prompt_budget.fit(query, sources, ask_settings.num_ctx, settings.llm_num_predict)
+    fitted = prompt_budget.fit(query, sources, num_ctx, num_predict)
     retrieved_ids = {s.document_id for s in fitted.sources}
 
     answer = generator.generate(query, fitted.sources)

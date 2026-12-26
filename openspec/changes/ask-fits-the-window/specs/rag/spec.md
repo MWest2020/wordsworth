@@ -49,7 +49,7 @@ order (Requirement: The prompt fits the model's window).
 
 ### Requirement: The prompt fits the model's window
 
-The window SHALL be set explicitly on every generation call
+The window SHALL be set explicitly on every call of the generator
 (`WORDSWORTH_LLM_NUM_CTX`, sent as `num_ctx`), and the prompt of `/ask` SHALL
 be sized to it before the call, leaving `WORDSWORTH_LLM_NUM_PREDICT` tokens
 for the answer: the local model cuts a longer prompt without an error and
