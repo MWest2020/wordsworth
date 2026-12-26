@@ -15,7 +15,7 @@ Retrieval still decides; the generating model only reads what it is given.
 """
 from __future__ import annotations
 
-from . import ask_sources
+from . import ask_sources, prompt_budget
 from .ask_config import ask_settings
 from .config import settings
 from .embedder import Embedder
@@ -25,34 +25,24 @@ from .rerank import HttpReranker, Reranker
 from .retry import retry_transient
 from .search_index import SearchIndex
 
-#: Characters per token of the local model (llama3.2) on Dutch text, to
-#: estimate a dossier's size without a tokenizer call. Measured 2026-12-26 on
-#: one Woo prompt: 5,444 characters were 1,896 tokens with the chat template,
-#: about 2.9; rounded down so the estimate errs towards "too big".
-CHARS_PER_TOKEN = 2.8
-#: The generator's context window. `OllamaGenerator` sets no ``num_ctx``, so
-#: Ollama's default applies: 4096 tokens, measured on 2026-10-03 in production
-#: (change long-documents-rank-fairly: "3016 tokens of a 4096 context"). A
-#: prompt past it is cut by Ollama without an error, so a dossier budget past
-#: it (less the instructions and the answer) would be a silent truncation.
-GENERATOR_CONTEXT = 4096
+#: Estimated tokens, and the window, are `prompt_budget`'s and `ask_config`'s:
+#: a dossier budget past the window (less the instructions and the answer)
+#: is refused, since `prompt_budget` would then cut the dossier anyway.
+CHARS_PER_TOKEN = prompt_budget.CHARS_PER_TOKEN
+_PER_SOURCE = prompt_budget.PER_SOURCE
 _RESERVED = 300           # the instructions around the sources
 #: The most documents `documents_in` is asked for; a dossier that fills it may
 #: hold more, and is then not "small".
 _DOSSIER_LIMIT = 500
 
-
-#: Tokens around each source in the prompt (`generator._prompt`): the
-#: bracketed document id and the blank lines. A uuid is dense in tokens.
-_PER_SOURCE = 30
 #: How deep the passage lists are read before RRF, as the study did (150).
 FUSE_DEPTH = 150
 
 
 def _check(budget: int) -> None:
     """Every combination that cannot work, refused before any work is done."""
-    ceiling = GENERATOR_CONTEXT - settings.llm_num_predict - _RESERVED
-    if budget > ceiling:
+    ceiling = ask_settings.num_ctx - settings.llm_num_predict - _RESERVED
+    if budget > 0 and budget > ceiling:
         raise ValueError(f"WORDSWORTH_ASK_WHOLE_DOSSIER_TOKENS={budget} is past what the "
                          f"generator reads ({ceiling}); Ollama would cut the prompt silently")
     sources_mode = ask_settings.sources       # read always: a typo fails every request

@@ -24,6 +24,8 @@ class Source:
 class Answer:
     text: str
     citations: list[str] = field(default_factory=list)  # verified in rag.py
+    #: What `prompt_budget` sent, dropped and cut (`Fit.report`); set by `rag.ask`.
+    budget: dict | None = None
 
 
 class GenerationError(Exception):
@@ -86,28 +88,35 @@ def _summary_prompt(text: str) -> str:
 
 
 class OllamaGenerator:
-    """Local Ollama generation. No cloud in the critical path."""
+    """Local Ollama generation. No cloud in the critical path.
+
+    Every call sends ``num_ctx`` explicitly (`ask_config.num_ctx`): the window
+    `/ask`'s prompt is fitted to (`prompt_budget`) is then the window the model
+    runs at, not whatever Ollama's default happens to be."""
 
     def __init__(self, url: str, model: str, timeout: float = 600.0,
-                 num_predict: int = 512):
+                 num_predict: int = 512, num_ctx: int = 4096):
         self.url = url.rstrip("/")
         self.model = model
         self.timeout = timeout
         self.num_predict = num_predict
+        self.num_ctx = num_ctx
 
     @classmethod
     def from_config(cls) -> "OllamaGenerator":
+        from .ask_config import ask_settings
+
         return cls(settings.ollama_url, settings.llm_model,
                    timeout=settings.llm_timeout,
-                   num_predict=settings.llm_num_predict)
+                   num_predict=settings.llm_num_predict,
+                   num_ctx=ask_settings.num_ctx)
 
-    def generate(self, query: str, sources: list[Source]) -> Answer:
+    def _call(self, prompt: str, what: str) -> tuple[object, dict]:
+        """The parsed JSON answer and Ollama's response body; every failure a
+        GenerationError (network, timeout, HTTP, bad JSON)."""
         payload = json.dumps({
-            "model": self.model,
-            "prompt": _prompt(query, sources),
-            "stream": False,
-            "format": "json",
-            "options": {"num_predict": self.num_predict},
+            "model": self.model, "prompt": prompt, "stream": False, "format": "json",
+            "options": {"num_predict": self.num_predict, "num_ctx": self.num_ctx},
         }).encode()
         req = urllib.request.Request(
             f"{self.url}/api/generate", data=payload,
@@ -116,9 +125,27 @@ class OllamaGenerator:
         try:
             with urllib.request.urlopen(req, timeout=self.timeout) as resp:
                 body = json.loads(resp.read())
-            parsed = json.loads(body["response"])
+            return json.loads(body["response"]), body
         except Exception as exc:  # network/timeout/HTTP/bad-JSON -> hard error
-            raise GenerationError(f"ollama generate failed: {exc}") from exc
+            raise GenerationError(f"ollama {what} failed: {exc}") from exc
+
+    def _check_window(self, body: dict) -> None:
+        """The backstop behind `prompt_budget`: a prompt Ollama evaluated at
+        (or past) the room left for the answer was cut, or will be shifted
+        while answering. Ollama counts only tokens it did not have cached, so
+        this catches an estimate that was wrong, not every cut."""
+        evaluated = body.get("prompt_eval_count")
+        if isinstance(evaluated, int) and evaluated >= self.num_ctx - self.num_predict:
+            raise GenerationError(
+                f"ollama generate: the prompt was {evaluated} tokens, the window "
+                f"{self.num_ctx} less {self.num_predict} for the answer; Ollama cuts "
+                f"such a prompt silently, so this answer is refused")
+
+    def generate(self, query: str, sources: list[Source]) -> Answer:
+        parsed, body = self._call(_prompt(query, sources), "generate")
+        self._check_window(body)
+        if not isinstance(parsed, dict):
+            raise GenerationError("ollama generate failed: answer is not a JSON object")
         citations = parsed.get("citations") or []
         return Answer(
             text=str(parsed.get("answer", "")),
@@ -126,39 +153,13 @@ class OllamaGenerator:
         )
 
     def summarise(self, text: str) -> str:
-        payload = json.dumps({
-            "model": self.model,
-            "prompt": _summary_prompt(text),
-            "stream": False,
-            "format": "json",
-            "options": {"num_predict": self.num_predict},
-        }).encode()
-        req = urllib.request.Request(
-            f"{self.url}/api/generate", data=payload,
-            headers={"Content-Type": "application/json"},
-        )
-        try:
-            with urllib.request.urlopen(req, timeout=self.timeout) as resp:
-                body = json.loads(resp.read())
-            parsed = json.loads(body["response"])
-        except Exception as exc:  # network/timeout/HTTP/bad-JSON -> hard error
-            raise GenerationError(f"ollama summarise failed: {exc}") from exc
+        parsed, _ = self._call(_summary_prompt(text), "summarise")
+        if not isinstance(parsed, dict):
+            raise GenerationError("ollama summarise failed: answer is not a JSON object")
         return str(parsed.get("samenvatting", "")).strip()
 
     def label(self, prompt: str) -> dict:
-        payload = json.dumps({
-            "model": self.model, "prompt": prompt, "stream": False,
-            "format": "json", "options": {"num_predict": self.num_predict},
-        }).encode()
-        req = urllib.request.Request(
-            f"{self.url}/api/generate", data=payload,
-            headers={"Content-Type": "application/json"},
-        )
-        try:
-            with urllib.request.urlopen(req, timeout=self.timeout) as resp:
-                parsed = json.loads(json.loads(resp.read())["response"])
-        except Exception as exc:  # network/timeout/HTTP/bad-JSON -> hard error
-            raise GenerationError(f"ollama label failed: {exc}") from exc
+        parsed, _ = self._call(prompt, "label")
         if not isinstance(parsed, dict):
             raise GenerationError("ollama label failed: answer is not a JSON object")
         return parsed
