@@ -113,7 +113,7 @@ class OllamaGenerator:
 
     def _call(self, prompt: str, what: str) -> tuple[object, dict]:
         """The parsed JSON answer and Ollama's response body; every failure a
-        GenerationError (network, timeout, HTTP, bad JSON)."""
+        GenerationError (network, timeout, HTTP, bad JSON, a full window)."""
         payload = json.dumps({
             "model": self.model, "prompt": prompt, "stream": False, "format": "json",
             "options": {"num_predict": self.num_predict, "num_ctx": self.num_ctx},
@@ -125,11 +125,17 @@ class OllamaGenerator:
         try:
             with urllib.request.urlopen(req, timeout=self.timeout) as resp:
                 body = json.loads(resp.read())
-            return json.loads(body["response"]), body
         except Exception as exc:  # network/timeout/HTTP/bad-JSON -> hard error
             raise GenerationError(f"ollama {what} failed: {exc}") from exc
+        # Before the answer is parsed: an answer cut short by a full window
+        # must say so, not surface as a JSON error.
+        self._check_window(body, what)
+        try:
+            return json.loads(body["response"]), body
+        except Exception as exc:
+            raise GenerationError(f"ollama {what} failed: {exc}") from exc
 
-    def _check_window(self, body: dict) -> None:
+    def _check_window(self, body: dict, what: str) -> None:
         """The backstop behind `prompt_budget`: a prompt Ollama evaluated past
         the room left for the answer was cut, or will be shifted
         while answering. Ollama counts only tokens it did not have cached, so
@@ -137,13 +143,12 @@ class OllamaGenerator:
         evaluated = body.get("prompt_eval_count")
         if isinstance(evaluated, int) and evaluated > self.num_ctx - self.num_predict:
             raise GenerationError(
-                f"ollama generate: the prompt was {evaluated} tokens, the window "
+                f"ollama {what}: the prompt was {evaluated} tokens, the window "
                 f"{self.num_ctx} less {self.num_predict} for the answer; Ollama cuts "
                 f"such a prompt silently, so this answer is refused")
 
     def generate(self, query: str, sources: list[Source]) -> Answer:
-        parsed, body = self._call(_prompt(query, sources), "generate")
-        self._check_window(body)
+        parsed, _ = self._call(_prompt(query, sources), "generate")
         if not isinstance(parsed, dict):
             raise GenerationError("ollama generate failed: answer is not a JSON object")
         citations = parsed.get("citations") or []

@@ -48,7 +48,7 @@ are dropped. The answer says what happened:
 ```
 
 A question too long to leave room for the answer and one source is a 422. If
-Ollama reports a prompt at the window anyway (the estimate was wrong), the
+Ollama reports a prompt past the window less the answer anyway (the estimate was wrong), the
 request fails with a generation error rather than returning that answer. To
 check nothing is cut, look for `truncating input prompt` with `keep=5` in the
 Ollama pod log (`keep=1` lines are bge-m3 embeddings).
