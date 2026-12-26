@@ -459,12 +459,14 @@ on `passage@8`, what reaches the model; full table in tasks.md 4.1):
 | passages, no context, passage@8 | 0.731 | 0.833 | 0.824 |
 | passages, extractive summary as context, passage@8 | 0.808 | 0.833 | 0.853 |
 | passages, LLM context in BM25, passage@8 | 0.731 | 0.833 | 0.824 |
+| passages, LLM context in BM25 and kNN, passage@8 | 0.731 | 0.833 | 0.853 |
 | passages, rerank 10 candidates x 40 words, passage@8 | 0.731 | 0.833 | 0.794 |
 
 No configuration reaches BM25's middle and long thirds: the 20 documents of
 stage 1 hold the right one for 0.933 / 0.912 at most, and the passage stage
-loses some of those. The LLM context adds nothing over the bare passages, and
-six of ten hand-read contexts state something their document does not
+loses some of those. The LLM context adds nothing that holds over the bare
+passages (in both halves: +0.03 in the long third at k = 8, worse at k = 5),
+and six of ten hand-read contexts state something their document does not
 support. The extractive summary as context (no model) is the best variant. The
 affordable reranker (14 s median) does not help. In this pool the production
 ranking is almost as good as BM25, so the harness does not reproduce the

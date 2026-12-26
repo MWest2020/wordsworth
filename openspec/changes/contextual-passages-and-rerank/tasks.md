@@ -143,6 +143,16 @@
       enough to read whole" is therefore about 9,000 characters -- a few short
       letters. Built and tested, not measured on recall: the Woo collection has
       no dossier that small with a known answer.
+- [x] 4.7 The LLM context in both halves (BM25 and the passage embedding),
+      the study's own shape at document level: every passage of the 194
+      documents re-embedded with its document's context in front (1,066
+      embeddings). passage@8 at k = 8: 0.731 / 0.833 / 0.853, all known items
+      0.791, decision 0.501 -- against bare passages 0.731 / 0.833 / 0.824,
+      0.795, 0.507. At k = 5: 0.731 / 0.800 / 0.735 against 0.731 / 0.833 /
+      0.794. Up 0.03 in the long third at k = 8, down at k = 5 and on the
+      decision queries: no gain that holds. The context also concentrates the
+      sources on fewer documents (4.2 against 5.2 per answer in the long
+      third), the first sign of the flooding that ended passage kNN in October.
 - [x] 4.6 What actually reaches the model: the window estimate (`window@8`,
       `eval/context_metrics.in_window`). Ollama cuts a prompt past its window
       by keeping its *end*: checked on the agent host (Ollama 0.32, `num_ctx`
@@ -186,8 +196,8 @@
          **not met** (about 2.5 days).
       6. Contexts that are true: **not met** (6 of 10 wrong).
 
-      So: LLM contexts are not worth building (no recall gain, wrong 6 times in
-      10, a model in the keyword match); the zero-model extractive context is
+      So: LLM contexts are not worth building (no recall gain in either half,
+      4.7; wrong 6 times in 10; a model in the keyword match); the zero-model extractive context is
       the only variant with a gain (short third 0.731 -> 0.808 at k = 8, none
       at k = 5) and costs nothing; the cross-encoder does not pay for itself on
       this CPU. Passage sources themselves are the change worth having,
