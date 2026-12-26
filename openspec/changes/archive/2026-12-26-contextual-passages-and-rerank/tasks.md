@@ -203,9 +203,22 @@
       this CPU. Passage sources themselves are the change worth having,
       because of what fits the window (4.6). Questions for Mark: wordsworth #652.
 
-## 5. Only if 4.5 says contexts are worth it (not in this change's first apply)
-- [ ] 5.1 Storage for contexts with model and prompt version, deleted with the
-      document's content.
-- [ ] 5.2 Backfill writes contexts and contextual passage vectors.
-- [ ] 5.3 A reranker service in the homelab (digest-pinned image, GGUF pinned
-      by sha256) -- Mark's word first.
+## 5. Not built: decided by Mark on 2026-12-26 (wordsworth #652)
+- [x] 5.1 Storage for contexts: **not built.** Model-written contexts are not
+      used for ranking (no gain measured, 6 of 10 wrong); the spec now says so.
+- [x] 5.2 Backfill of contexts and contextual passage vectors: **not built**,
+      for the same reason.
+- [x] 5.3 A reranker service in the homelab: **not deployed.** On this CPU the
+      cross-encoder costs about 14 s a question for no gain; `WORDSWORTH_RERANK`
+      stays off and its code stays behind the switch for a measurement on
+      other hardware.
+
+## Follow-ups, tracked outside this change (no tasks of its own)
+- Passage sources on in production (`WORDSWORTH_ASK_SOURCES=passages`),
+  after the truncation was checked on the cluster's Ollama 0.6.8 (#653):
+  a homelab digest bump plus one environment variable, recorded there.
+- `/ask` fitted to the model's window, never cut silently: change
+  `ask-fits-the-window` (#653).
+- `/ask` requires a dossier scope like `/search`: change
+  `ask-requires-dossier`.
+- Lessons: `docs/explanation/lessons-contextual-retrieval.md`.

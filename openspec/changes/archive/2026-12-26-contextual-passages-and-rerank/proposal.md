@@ -152,3 +152,21 @@ quietly dropped and not quietly enabled.
 3. **`/ask` without a dossier searches every dossier**, where `/search` and
    `/hybrid` refuse a missing scope. Pre-existing; this change only adds the
    optional scope. Default: leave as is, raise separately.
+
+## Decisions (Mark, 2026-12-26, wordsworth #652)
+
+"Alles advies goed." Every recommendation of task 4.5 was accepted:
+
+1. **No model-written contexts** in the keyword match or the embeddings. They
+   did not help and were often wrong (6 of 10 by hand). The writer stays for
+   offline evaluation; the spec forbids its use for ranking.
+2. **No cross-encoder rerank** on this CPU. `WORDSWORTH_RERANK` stays off; the
+   code stays behind the switch.
+3. **`/ask` requires a dossier scope** like `/search` and `/hybrid`, as a
+   separate change (`ask-requires-dossier`).
+4. **Passage sources on in production**, after checking the truncation on the
+   cluster's Ollama 0.6.8 (#653), together with a fix that fits `/ask`'s
+   prompt to the window (change `ask-fits-the-window`).
+
+So the change is archived with those decisions in its specs. What it set out to
+measure is in `docs/explanation/lessons-contextual-retrieval.md`.
