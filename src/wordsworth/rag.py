@@ -33,8 +33,10 @@ def ask(
     # The window of the generator that will answer (an OllamaGenerator built
     # by hand may differ from the settings). A question that cannot fit is
     # refused before anything is retrieved.
-    num_ctx = getattr(generator, "num_ctx", None) or ask_settings.num_ctx
-    num_predict = getattr(generator, "num_predict", None) or settings.llm_num_predict
+    own_ctx, own_predict = (getattr(generator, "num_ctx", None),
+                            getattr(generator, "num_predict", None))
+    num_ctx = ask_settings.num_ctx if own_ctx is None else own_ctx
+    num_predict = settings.llm_num_predict if own_predict is None else own_predict
     prompt_budget.check_question(query, num_ctx, num_predict)
     sources = choose_sources(query, index, embedder, k, only=only, reranker=reranker)
     # Sized to the model's window before the call: Ollama would cut an

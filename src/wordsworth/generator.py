@@ -127,6 +127,8 @@ class OllamaGenerator:
                 body = json.loads(resp.read())
         except Exception as exc:  # network/timeout/HTTP/bad-JSON -> hard error
             raise GenerationError(f"ollama {what} failed: {exc}") from exc
+        if not isinstance(body, dict):
+            raise GenerationError(f"ollama {what} failed: response is not a JSON object")
         # Before the answer is parsed: an answer cut short by a full window
         # must say so, not surface as a JSON error.
         self._check_window(body, what)
