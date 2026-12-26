@@ -110,7 +110,14 @@
       0.731 / 0.833 / 0.794 against 0.731 / 0.833 / 0.824; decision 0.439
       against 0.507). Reranking 10 candidates to keep 8 barely reorders; a
       wider set costs latency linearly (about 1.4 s per candidate of 40 words).
-      30 candidates: see 4.2b.
+      30 candidates of 40 words, on the 34 long-third known items only (the
+      third reranking is meant to help, and a full run was 3 hours on this
+      host): passage@8 0.765 against 0.824 without a reranker and 0.794 with
+      10 candidates -- wider is worse -- at 69 s median, 168 s p95 on a host at
+      load 10-13. Reading only the first 40 words of a candidate is part of
+      it (a title word later in the passage is not seen); reading whole
+      passages costs about 8.5 s each, so 30 would be over 4 minutes a
+      question. On this CPU the cross-encoder does not pay for itself.
 - [x] 4.3 Ingest cost per document (median, p95) for the document context and
       the sampled per-passage context; the backfill time for 200 documents.
 
