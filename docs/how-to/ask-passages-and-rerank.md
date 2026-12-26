@@ -23,13 +23,35 @@ section "Contextual passages and rerank") and then decided by Mark
 | `WORDSWORTH_RERANK_MAX_WORDS` | `0` | words of each candidate it reads; `0` is all |
 | `WORDSWORTH_RERANK_TIMEOUT` | `120` | seconds |
 | `WORDSWORTH_ASK_WHOLE_DOSSIER_TOKENS` | `0` | `/ask` scoped to one dossier this small (estimated tokens) reads it whole |
+| `WORDSWORTH_LLM_NUM_CTX` | `4096` | the generator's window, sent to Ollama as `num_ctx` on every call; `/ask`'s prompt is fitted to it |
 
 An unknown value is an error at the first request, never the default: a typo
 in a switch must not look like the switch is off. The same goes for a
 combination that cannot work: `WORDSWORTH_RERANK=on` without passage sources,
-and a whole-dossier budget past what the generator reads (4,096 tokens less
+and a whole-dossier budget past what the generator reads (the window less
 the answer and the instructions), are refused rather than quietly ignored or
 quietly truncated.
+
+## The prompt fits the window (change `ask-fits-the-window`)
+
+Ollama cuts a prompt longer than its window without an error and keeps the
+end, so the instructions and the best sources are what go (#653). `/ask`
+therefore sizes its prompt before the call (`prompt_budget.fit`): instructions
+and question whole, then the sources by rank while they fit in
+`WORDSWORTH_LLM_NUM_CTX` less `WORDSWORTH_LLM_NUM_PREDICT`; the first that does
+not fit is cut at a word boundary (if at least 64 tokens of it fit), the rest
+are dropped. The answer says what happened:
+
+```json
+"budget": {"num_ctx": 4096, "estimated_prompt_tokens": 3581, "sources_sent": 2,
+           "sources_dropped": ["<id>", "<id>", "<id>"], "source_cut": "<id>"}
+```
+
+A question too long to leave room for the answer and one source is a 422. If
+Ollama reports a prompt past the window less the answer anyway (the estimate was wrong), the
+request fails with a generation error rather than returning that answer. To
+check nothing is cut, look for `truncating input prompt` with `keep=5` in the
+Ollama pod log (`keep=1` lines are bge-m3 embeddings).
 
 `/ask` also takes an optional `dossier` (names, or `alle`), resolved as
 `/search` resolves it. Without it `/ask` searches every dossier, as before.

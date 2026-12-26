@@ -67,6 +67,15 @@ class AskSettings:
         return _int("WORDSWORTH_ASK_WHOLE_DOSSIER_TOKENS", 0)
 
     @property
+    def num_ctx(self) -> int:
+        """The generator's window in tokens, sent to Ollama as ``num_ctx`` on
+        every call (`generator.OllamaGenerator`) and the size `/ask`'s prompt
+        is fitted to (`prompt_budget`). 4096 is what the cluster's Ollama
+        0.6.8 runs llama3.2:3b at when none is sent (``--ctx-size 4096`` in
+        its log, 2026-12-26), so setting it explicitly reloads nothing."""
+        return _int("WORDSWORTH_LLM_NUM_CTX", 4096, low=256)
+
+    @property
     def passage_context_model(self) -> str:
         return os.environ.get("WORDSWORTH_PASSAGE_CONTEXT_MODEL", "llama3.2:3b")
 

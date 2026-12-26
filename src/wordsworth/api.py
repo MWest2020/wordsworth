@@ -1061,12 +1061,16 @@ def create_app(
                     (no cloud in the critical path). ``dossier`` is optional
                     and only narrows, resolved as for ``/search``; without it
                     every dossier is searched, as before."""
+                    from .prompt_budget import PromptTooLong
                     from .rag import ask as run_ask
 
                     only = _scope(dossier) if dossier is not None else None
-                    answer = run_ask(q, search_index, embedder, generator, k=k, only=only)
+                    try:
+                        answer = run_ask(q, search_index, embedder, generator, k=k, only=only)
+                    except PromptTooLong as exc:
+                        raise HTTPException(status_code=422, detail=str(exc)) from exc
                     return {"query": q, "answer": answer.text,
-                            "citations": answer.citations}
+                            "citations": answer.citations, "budget": answer.budget}
 
     # Write path: push documents through the full straat over HTTP. Needs the
     # object store + anonymizer in addition to the DB/index/embedder. Defaults to

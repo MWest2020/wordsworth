@@ -6,7 +6,8 @@ import statistics
 
 from .. import lexical
 from ..config import settings
-from ..rag_sources import _PER_SOURCE, CHARS_PER_TOKEN, GENERATOR_CONTEXT
+from ..ask_config import ask_settings
+from ..rag_sources import _PER_SOURCE, CHARS_PER_TOKEN
 from .woo_collection import thirds
 
 
@@ -26,7 +27,7 @@ def in_window(sources: list[tuple[str, str]], question: str) -> set[str]:
     ``[id]`` line is inside: without it the model cannot cite it. An
     estimate: tokens as characters / 2.8, the window less the answer
     (``WORDSWORTH_LLM_NUM_PREDICT``) and the question."""
-    room = GENERATOR_CONTEXT - settings.llm_num_predict - tokens(question) - _PER_SOURCE
+    room = ask_settings.num_ctx - settings.llm_num_predict - tokens(question) - _PER_SOURCE
     kept: set[str] = set()
     for doc_id, text in reversed(sources):
         room -= tokens(text)
