@@ -136,6 +136,56 @@
       enough to read whole" is therefore about 9,000 characters -- a few short
       letters. Built and tested, not measured on recall: the Woo collection has
       no dossier that small with a known answer.
+- [x] 4.6 What actually reaches the model: the window estimate (`window@8`,
+      `eval/context_metrics.in_window`). Ollama cuts a prompt past its window
+      by keeping its *end*: checked on the agent host (Ollama 0.32, `num_ctx`
+      256, a 700-token prompt evaluated as 130 tokens, its first sentence gone).
+      So with whole documents the instructions and the best-ranked sources go
+      first. Estimated per query: the relevant document counts when its `[id]`
+      line survives a window of 4,096 tokens less the answer (512) and the
+      question, at 2.8 characters per token. Not checked on the cluster's
+      Ollama 0.6.8 (wordsworth #653).
+
+      | sources | k | short | middle | long | all | decision | words |
+      |---|---|---|---|---|---|---|---|
+      | whole documents, production ranking | 8 | 0.000 | 0.067 | 0.029 | 0.034 | 0.140 | 6,381 |
+      | passages, no context | 8 | 0.308 | 0.133 | 0.206 | 0.259 | 0.314 | 1,466 |
+      | whole documents, production ranking | 5 | 0.115 | 0.167 | 0.029 | 0.134 | 0.046 | 3,704 |
+      | passages, no context | 5 | **0.731** | **0.833** | **0.794** | **0.782** | 0.404 | 912 |
+      | passages, extractive context | 5 | 0.731 | 0.833 | 0.794 | 0.784 | 0.398 | 909 |
+      | passages, LLM context in BM25 | 5 | 0.731 | 0.833 | 0.794 | 0.782 | 0.398 | 907 |
+
+      At `/ask`'s default k = 5, five passages (about 900 words) fit and five
+      whole documents (about 3,700 words) do not: by this estimate the right
+      document reaches the model for 78% of the known items with passages and
+      13% with whole documents. Eight passages (about 1,470 words) no longer
+      fit either. This, not the contexts or the reranker, is the finding of
+      this change.
+- [x] 4.5 The verdict per criterion in the proposal, and what Mark decides.
+
+      1. Middle and long thirds at least BM25's Recall@8 (0.933 / 0.882):
+         **not met** by any passage configuration (passage@8 at best 0.833 /
+         0.853), held back by the 20-document stage 1 (ceiling 0.933 / 0.912).
+         Read with 4.6: BM25's whole documents reach the model for 0.10 /
+         0.09 of these at k = 5.
+      2. Short third at least 0.70 and within 0.05 of production: **met**
+         (0.731 bare, 0.808 extractive).
+      3. Decision queries not below production's Recall@8 (0.577): **met** by
+         bare and extractive passages (0.577), **not** by LLM context (0.563).
+      4. Rerank latency at most 15 s median / 30 s p95: **met** at 10
+         candidates of 40 words (14.0 / 16.3 s), with no gain in recall.
+      5. Ingest cost: document contexts **on the edge** (8.0 h for 415
+         documents at the mean under load, 3.5 h quiet); per-passage contexts
+         **not met** (about 2.5 days).
+      6. Contexts that are true: **not met** (6 of 10 wrong).
+
+      So: LLM contexts are not worth building (no recall gain, wrong 6 times in
+      10, a model in the keyword match); the zero-model extractive context is
+      the only variant with a gain (short third 0.731 -> 0.808 at k = 8, none
+      at k = 5) and costs nothing; the cross-encoder does not pay for itself on
+      this CPU. Passage sources themselves are the change worth having,
+      because of what fits the window (4.6). Questions for Mark: wordsworth #652.
+
 ## 5. Only if 4.5 says contexts are worth it (not in this change's first apply)
 - [ ] 5.1 Storage for contexts with model and prompt version, deleted with the
       document's content.

@@ -470,6 +470,11 @@ affordable reranker (14 s median) does not help. In this pool the production
 ranking is almost as good as BM25, so the harness does not reproduce the
 October gap on the full index.
 
-What the passage sources do change is the size of what the model reads: about
-1,460 words against about 6,400 for eight whole documents, which do not fit the
-generator's 4,096-token window (wordsworth #653).
+What the passage sources do change is what reaches the model. Ollama cuts a
+prompt past its window by keeping the end, so with whole documents the
+instructions and the best-ranked sources go first (checked on Ollama 0.32 on
+the agent host; wordsworth #653). Estimated with `window@8` (a source counts
+when its `[id]` line survives 4,096 tokens less the answer and the question):
+at `/ask`'s default k = 5 the right document reaches the model for 78% of the
+known items with passages (about 900 words) and 13% with whole documents
+(about 3,700 words). At k = 8 neither fits: 26% and 3%.

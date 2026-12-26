@@ -137,6 +137,9 @@ def _costs(cache) -> dict[str, list[float]]:
 
 
 def report(texts, queries, lengths, info, cache, args):
+    global K
+    # `--k 5` is `/ask`'s own default; 8 is the k the Woo collection is read at.
+    K = getattr(args, "k", None) or K
     h = Harness(texts, cache)
     out = {"collection": {k: v for k, v in info.items() if k != "unmatched"},
            "settings": {"width": WIDTH, "candidates": CANDIDATES, "k": K},

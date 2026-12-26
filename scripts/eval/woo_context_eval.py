@@ -66,6 +66,8 @@ def main() -> None:
                     help="rerank the LLM-context passages instead of the bare ones")
     ap.add_argument("--only-rerank", action="store_true",
                     help="score only the rerank configuration (it is the slow one)")
+    ap.add_argument("--k", type=int, default=8,
+                    help="sources handed to the model (8: the collection's k; 5: /ask's default)")
     ap.add_argument("--third", choices=("short", "middle", "long"),
                     help="only the single-document known items of this length third")
     args = ap.parse_args()
