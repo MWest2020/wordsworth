@@ -68,6 +68,28 @@ class _Embed:
         return [float(x) for x in vec]
 
 
+    def whole(self, text: str) -> list[float]:
+        """A whole document, cut to the context window by the server.
+
+        The cluster's Ollama (0.6.8) cuts a long input to its window without a
+        word; Ollama 0.32 on the agent host refuses one past its batch instead
+        (17,483 tokens: HTTP 500). ``truncate`` with a batch as large as the
+        window gives what the cluster gives: the vector of the first 4,096
+        tokens."""
+        import urllib.request
+        ctx = self._opts["num_ctx"]
+        body = json.dumps({"model": "bge-m3", "input": text, "truncate": True,
+                           "keep_alive": "30m",
+                           "options": {**self._opts, "num_batch": ctx}}).encode()
+        req = urllib.request.Request(f"{self._e.url}/api/embed", data=body,
+                                     headers={"Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=1800) as resp:
+            vec = json.loads(resp.read())["embeddings"][0]
+        if not vec or not any(vec):
+            raise RuntimeError("empty embedding")
+        return [float(x) for x in vec]
+
+
 def _timed(store: dict, key: str, fn, costs: dict, kind: str):
     t = time.time()
     store[key] = fn()
@@ -105,7 +127,7 @@ def prepare(texts: dict[str, str], queries: list[str], cache: Cache,
                 parts = [contextual(ctx, p) if ctx else p for p in split(texts[key])]
                 _timed(data, key, lambda: [emb.one(p) for p in parts], costs, step)
             elif step == "doc_vectors":
-                _timed(data, key, lambda: emb.one(texts[key]), costs, step)
+                _timed(data, key, lambda: emb.whole(texts[key]), costs, step)
             else:
                 data["sample"] = _sample(texts, writer, costs)
             cache.save(step, data)
