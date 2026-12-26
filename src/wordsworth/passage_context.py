@@ -53,6 +53,12 @@ class ContextError(RuntimeError):
     """No usable context: the model failed, or answered without one."""
 
 
+class ContextUnavailable(ContextError):
+    """The model did not answer at all (unreachable, timed out, an HTTP
+    error): about the service, not about this document, so a caller that
+    records a failed document must not record this as one."""
+
+
 def document_prompt(text: str) -> str:
     return ("Hieronder staat het begin van een overheidsdocument.\n<document>\n"
             f"{text[:HEAD_CHARS]}\n</document>\n"
@@ -131,7 +137,7 @@ class OllamaContextWriter:
             with urllib.request.urlopen(req, timeout=self.timeout) as resp:
                 raw = json.loads(resp.read())["response"]
         except Exception as exc:          # network, timeout, HTTP, bad body
-            raise ContextError(f"ollama context failed: {type(exc).__name__}") from exc
+            raise ContextUnavailable(f"ollama context failed: {type(exc).__name__}") from exc
         return parse(raw)
 
 

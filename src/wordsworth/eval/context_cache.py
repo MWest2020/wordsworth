@@ -17,8 +17,8 @@ import time
 from pathlib import Path
 
 from ..embedder import OllamaEmbedder
-from ..passage_context import (ContextError, contextual, document_prompt,
-                               passage_prompt)
+from ..passage_context import (ContextError, ContextUnavailable, contextual,
+                               document_prompt, passage_prompt)
 from ..passages import split
 
 #: In this order: what the production-shaped stage 1 needs (document vectors)
@@ -94,6 +94,8 @@ def prepare(texts: dict[str, str], queries: list[str], cache: Cache,
                 try:
                     _timed(data, key, lambda: writer.write(document_prompt(texts[key])),
                            costs, step)
+                except ContextUnavailable:
+                    raise                          # the service, not the document: stop
                 except ContextError as exc:      # counted, never an empty context
                     data[key] = {"error": str(exc)}
             elif step in ("passage_vectors", "ctx_passage_vectors"):
@@ -121,6 +123,8 @@ def _sample(texts: dict[str, str], writer, costs: dict) -> list[dict]:
             t = time.time()
             try:
                 ctx = writer.write(passage_prompt(texts[key], p))
+            except ContextUnavailable:
+                raise
             except ContextError as exc:
                 ctx = {"error": str(exc)}
             costs.setdefault("passage_context", []).append(round(time.time() - t, 2))

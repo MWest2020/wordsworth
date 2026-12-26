@@ -40,7 +40,7 @@ def test_ollama_writer_failure_is_a_context_error(monkeypatch):
     def boom(*a, **k):
         raise OSError("refused")
     monkeypatch.setattr(pc.urllib.request, "urlopen", boom)
-    with pytest.raises(pc.ContextError):
+    with pytest.raises(pc.ContextUnavailable):
         pc.OllamaContextWriter("http://127.0.0.1:1", "m").write("p")
 
 
