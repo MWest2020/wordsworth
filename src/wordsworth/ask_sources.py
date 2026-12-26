@@ -17,6 +17,7 @@ reranker that fails raises.
 """
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 
 from zeef.similarity import cosine
@@ -55,8 +56,8 @@ def from_texts(texts: dict[str, str], vectors: dict[str, list[list[float]]] | No
             raise PassageMismatch(f"{len(vecs or [])} stored passages for "
                                   f"{len(parts)} in the text")
         for v in vecs or ():
-            if not v or not any(v):
-                raise PassageMismatch("an empty or null stored passage vector")
+            if not v or not any(v) or not all(math.isfinite(x) for x in v):
+                raise PassageMismatch("an empty, null or non-finite stored passage vector")
         ctx = (contexts or {}).get(doc_id)
         for n, p in enumerate(parts):
             out.append(Passage(doc_id, n, p, f"{ctx}\n\n{p}" if ctx else p,

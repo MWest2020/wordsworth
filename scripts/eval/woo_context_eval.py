@@ -66,9 +66,16 @@ def main() -> None:
                     help="rerank the LLM-context passages instead of the bare ones")
     ap.add_argument("--only-rerank", action="store_true",
                     help="score only the rerank configuration (it is the slow one)")
+    ap.add_argument("--third", choices=("short", "middle", "long"),
+                    help="only the single-document known items of this length third")
     args = ap.parse_args()
     texts = texts_of(args.herkomst, args.texts)
     queries, lengths, info = collection(args.herkomst, texts)
+    if args.third:
+        from wordsworth.eval.woo_collection import thirds
+        third = thirds(lengths)
+        queries = {q: v for q, v in queries.items() if q.startswith("K") and len(v[1]) == 1
+                   and third[next(iter(v[1]))] == args.third}
     cache = Cache(args.cache)
     if args.command == "prepare":
         writer = OllamaContextWriter(args.ollama_url, args.context_model,

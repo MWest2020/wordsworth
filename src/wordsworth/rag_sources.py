@@ -55,7 +55,8 @@ def _check(budget: int) -> None:
     if budget > ceiling:
         raise ValueError(f"WORDSWORTH_ASK_WHOLE_DOSSIER_TOKENS={budget} is past what the "
                          f"generator reads ({ceiling}); Ollama would cut the prompt silently")
-    if ask_settings.rerank and ask_settings.sources == "documents":
+    sources_mode = ask_settings.sources       # read always: a typo fails every request
+    if ask_settings.rerank and sources_mode == "documents":
         # Reranking reads passages; on whole documents the switch would do
         # nothing, and a switch that silently does nothing is a fallback.
         raise ValueError("WORDSWORTH_RERANK=on needs WORDSWORTH_ASK_SOURCES=passages")

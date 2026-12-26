@@ -27,6 +27,7 @@ neighbours, with nothing to say so.
 from __future__ import annotations
 
 import json
+import urllib.error
 import urllib.request
 from typing import Protocol, runtime_checkable
 
@@ -87,9 +88,12 @@ def contextual(context: str, passage: str) -> str:
 def parse(raw: str) -> str:
     """The context out of the model's JSON answer, or a `ContextError`."""
     try:
-        value = json.loads(raw).get("context")
+        answer = json.loads(raw)
     except Exception as exc:
         raise ContextError(f"context is not JSON: {type(exc).__name__}") from exc
+    if not isinstance(answer, dict):
+        raise ContextError("context answer is not a JSON object")
+    value = answer.get("context")
     if not isinstance(value, str) or not value.strip():
         raise ContextError("model answered without a context")
     # The tokens go out AFTER generation, as for a summary (`summaries.clean`):
@@ -135,9 +139,17 @@ class OllamaContextWriter:
                                      headers={"Content-Type": "application/json"})
         try:
             with urllib.request.urlopen(req, timeout=self.timeout) as resp:
-                raw = json.loads(resp.read())["response"]
-        except Exception as exc:          # network, timeout, HTTP, bad body
+                body = resp.read()
+        except urllib.error.HTTPError as exc:
+            # A 4xx is about this request (this document); a 5xx about the service.
+            cls = ContextUnavailable if exc.code >= 500 else ContextError
+            raise cls(f"ollama context failed: HTTP {exc.code}") from exc
+        except Exception as exc:          # unreachable, timed out, cut off
             raise ContextUnavailable(f"ollama context failed: {type(exc).__name__}") from exc
+        try:
+            raw = json.loads(body)["response"]
+        except Exception as exc:          # an envelope that is not Ollama's
+            raise ContextError(f"ollama context answer unreadable: {type(exc).__name__}") from exc
         return parse(raw)
 
 

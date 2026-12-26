@@ -20,10 +20,9 @@ import time
 import numpy as np
 
 from .. import ask_sources, lexical, summaries
-from ..rag_sources import _PER_SOURCE, CHARS_PER_TOKEN, GENERATOR_CONTEXT
 from ..rerank import HttpReranker
 from ..rrf import fuse_ranked_ids
-from .context_metrics import invented, summary
+from .context_metrics import in_window, invented, summary
 from .metrics import recall_at_k
 
 #: Stage-1 documents (production default `WORDSWORTH_ASK_WIDTH`), passages
@@ -41,18 +40,24 @@ class Harness:
         self.ids = sorted(texts)
         self.texts = texts
         self.qvec = cache.load("query_vectors")
-        self.pvec = {k: v for k, v in cache.load("passage_vectors").items() if v}
-        self.raw_cvec = {k: v for k, v in cache.load("ctx_passage_vectors").items() if v}
-        self.dvec = cache.load("doc_vectors")
-        # `summaries.clean` again on load: it is what `passage_context.parse`
-        # applies now, and it is idempotent.
-        self.llm = {k: c for k, v in cache.load("doc_contexts").items()
-                    if k in texts and isinstance(v, str) and (c := summaries.clean(v))}
-        # Contextual vectors for every document with a context, or none at all:
-        # a partial set would rank some documents by one rule and some by
-        # another. A document whose context failed (`context_errors`) is
-        # matched by its bare passages, and its bare vectors are then exactly
-        # the vectors of what is matched -- reported, not hidden.
+        self.pvec = {k: v for k, v in cache.load("passage_vectors").items() if k in texts and v}
+        self.raw_cvec = {k: v for k, v in cache.load("ctx_passage_vectors").items()
+                         if k in texts and v}
+        self.dvec = {k: v for k, v in cache.load("doc_vectors").items() if k in texts and v}
+        raw = cache.load("doc_contexts")
+        # Every document attempted, or no context configuration at all: a
+        # context set with holes would rank some documents by one rule and
+        # the rest by another. `summaries.clean` again on load, as `parse`
+        # applies it now (idempotent).
+        attempted = all(k in raw for k in texts)
+        self.llm = {k: c for k, v in raw.items() if k in texts and isinstance(v, str)
+                    and (c := summaries.clean(v))} if attempted else {}
+        #: Documents without a usable context (failed, or nothing left after
+        #: the token filter): matched by their bare passages, and counted.
+        self.context_errors = len(texts) - len(self.llm) if attempted else None
+        # Contextual vectors for every document with a context, or none. A
+        # document without one is matched bare, and its bare vectors are then
+        # exactly the vectors of what is matched.
         complete = bool(self.llm) and all(k in self.raw_cvec for k in self.llm)
         self.cvec = ({**{k: v for k, v in self.pvec.items() if k not in self.llm},
                       **{k: self.raw_cvec[k] for k in self.llm}} if complete else {})
@@ -92,54 +97,31 @@ class Harness:
                                       contexts)
         ranked = ask_sources.fuse(pool, q, self.qvec[q], CANDIDATES)
         t1 = time.perf_counter()
-        chosen = ask_sources.choose(ranked[:candidates], q, K, reranker)
+        chosen = ask_sources.choose(ranked[:max(K, candidates)], q, K, reranker)
         t2 = time.perf_counter()
         order = ask_sources.documents(chosen + [p for p in ranked if p not in chosen])
         order += [d for d in stage1 if d not in order]
         return {"ranking": order, "model_docs": set(ask_sources.documents(chosen)),
-                "stage1": set(stage1), "words": sum(len(p.text.split()) for p in chosen),
+                "sources": ask_sources.grouped(chosen), "stage1": set(stage1),
                 "docs": len(ask_sources.documents(chosen)),
                 "retrieve_s": t1 - t0, "rerank_s": t2 - t1}
 
 
-_TEXTS: dict[str, str] = {}
-
-
-def _words(ranking):
-    """Words of the top-K whole documents: what `/ask` reads by default."""
-    return sum(len(_TEXTS[d].split()) for d in ranking[:K])
-
-
-def in_window(ranking) -> set[str]:
-    """Of the top-K whole documents, those with any text inside the window.
-
-    Ollama cuts a prompt longer than its window by keeping its first few
-    tokens and its *end* (llama.cpp's ``n_keep``; seen in the agent host's log
-    as ``n_keep = 4``), so the sources that survive are the last ones, and the
-    instructions before them go. An estimate: tokens as characters / 2.8 plus
-    the per-source overhead (`rag_sources`), the window the generator's."""
-    room, kept = GENERATOR_CONTEXT, set()
-    for d in reversed(ranking[:K]):
-        if room <= 0:
-            break
-        kept.add(d)
-        room -= len(_TEXTS[d]) / CHARS_PER_TOKEN + _PER_SOURCE
-    return kept
-
-
-def _run(fn, queries, lengths):
+def _run(fn, queries, lengths, texts):
     rows = []
     for qid, (q, rel) in queries.items():
         r = fn(q)
         r = r if isinstance(r, dict) else {"ranking": r}
+        # What `/ask` would hand the model: the grouped passages, or the
+        # top-K whole documents.
+        sources = r.get("sources") or [(d, texts[d]) for d in r["ranking"][:K]]
         qrels = {d: 1 for d in rel}
         rows.append({"qid": qid, "rel": rel,
                      "recall@8": recall_at_k(r["ranking"], qrels, 8),
                      "passage@8": (len(rel & r["model_docs"]) / len(rel)) if "model_docs" in r else None,
-                     "window@8": (None if "model_docs" in r
-                                  else len(rel & in_window(r["ranking"])) / len(rel)),
+                     "window@8": len(rel & in_window(sources, q)) / len(rel),
                      "stage1": (len(rel & r["stage1"]) / len(rel)) if "stage1" in r else None,
-                     "words": r.get("words") if "words" in r else _words(r["ranking"]),
+                     "words": sum(len(t.split()) for _d, t in sources),
                      "docs": r.get("docs"), "retrieve_s": r.get("retrieve_s"),
                      "rerank_s": r.get("rerank_s") if r.get("rerank_s", 0) > 0.001 else None})
     return summary(rows, lengths)
@@ -164,11 +146,9 @@ def report(texts, queries, lengths, info, cache, args):
                            "p95": round(sorted(v)[int(0.95 * (len(v) - 1))], 1)}
                        for k, v in _costs(cache).items() if v},
            "invented_terms": invented(h.llm, texts),
-           "context_errors": sum(1 for v in cache.load("doc_contexts").values()
-                                 if not isinstance(v, str))}
-    _TEXTS.update(texts)
+           "context_errors": h.context_errors}
     configs = {"bm25 documents (reference)": lambda q: h.bm25(q)}
-    whole = len(h.dvec) == len(texts)
+    whole = len(h.dvec) == len(texts)          # keys are filtered to `texts`
     if whole:
         configs["hybrid rrf, document kNN (production)"] = lambda q: h.hybrid(q, h.dvec)
     if len(h.pvec) == len(texts):
@@ -195,5 +175,5 @@ def report(texts, queries, lengths, info, cache, args):
     if args.only_rerank:
         configs = {n: f for n, f in configs.items() if n.startswith("rerank")}
     for name, fn in configs.items():
-        out[name] = _run(fn, queries, lengths)
+        out[name] = _run(fn, queries, lengths, texts)
     return out

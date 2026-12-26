@@ -60,3 +60,24 @@ def test_pseudonym_tokens_are_taken_out_after_generation():
 def test_a_context_of_only_tokens_is_an_error():
     with pytest.raises(pc.ContextError):
         pc.parse(json.dumps({"context": "[PERSOON:3fa9c2d1]"}))
+
+
+def test_a_json_answer_that_is_not_an_object_is_a_context_error():
+    with pytest.raises(pc.ContextError):
+        pc.parse("[]")
+
+
+def test_a_4xx_is_about_the_document_and_a_5xx_about_the_service(monkeypatch):
+    import urllib.error
+
+    def status(code):
+        def fake(*a, **k):
+            raise urllib.error.HTTPError("http://x", code, "x", {}, None)
+        return fake
+    monkeypatch.setattr(pc.urllib.request, "urlopen", status(400))
+    with pytest.raises(pc.ContextError) as e:
+        pc.OllamaContextWriter("http://x", "m").write("p")
+    assert not isinstance(e.value, pc.ContextUnavailable)
+    monkeypatch.setattr(pc.urllib.request, "urlopen", status(503))
+    with pytest.raises(pc.ContextUnavailable):
+        pc.OllamaContextWriter("http://x", "m").write("p")

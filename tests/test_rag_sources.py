@@ -177,3 +177,16 @@ def test_rerank_reads_at_least_k_candidates(monkeypatch):
     idx, emb = _index()
     rag_sources.sources("windpark boom parkeervergunningen", idx, emb, 3, reranker=Count())
     assert seen and seen[0] >= 3
+
+
+def test_a_typo_in_the_sources_switch_fails_even_on_a_whole_dossier(monkeypatch):
+    monkeypatch.setenv("WORDSWORTH_ASK_SOURCES", "pasages")
+    monkeypatch.setenv("WORDSWORTH_ASK_WHOLE_DOSSIER_TOKENS", "1000")
+    idx, emb = _index()
+    with pytest.raises(ValueError):
+        rag_sources.sources("iets", idx, emb, 5, only=["ds-short"])
+
+
+def test_a_non_finite_stored_vector_is_an_error():
+    with pytest.raises(ask_sources.PassageMismatch):
+        ask_sources.from_texts({"a": "boom"}, {"a": [[float("nan"), 1.0]]})

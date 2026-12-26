@@ -12,6 +12,7 @@ Read-only: it reads text files and calls local models; it writes only CACHE.
 from __future__ import annotations
 
 import json
+import math
 import sys
 import time
 from pathlib import Path
@@ -63,10 +64,7 @@ class _Embed:
                                      headers={"Content-Type": "application/json"})
         with urllib.request.urlopen(req, timeout=1800) as resp:
             vec = json.loads(resp.read()).get("embedding")
-        if not vec or not any(vec):
-            raise RuntimeError("empty embedding")
-        return [float(x) for x in vec]
-
+        return _checked(vec)
 
     def whole(self, text: str) -> list[float]:
         """A whole document, cut to the context window by the server.
@@ -84,10 +82,15 @@ class _Embed:
         req = urllib.request.Request(f"{self._e.url}/api/embed", data=body,
                                      headers={"Content-Type": "application/json"})
         with urllib.request.urlopen(req, timeout=1800) as resp:
-            vec = json.loads(resp.read())["embeddings"][0]
-        if not vec or not any(vec):
-            raise RuntimeError("empty embedding")
-        return [float(x) for x in vec]
+            got = json.loads(resp.read()).get("embeddings") or [None]
+        return _checked(got[0])
+
+
+def _checked(vec) -> list[float]:
+    """A vector, or an error: empty, all zero or not finite is no vector."""
+    if not vec or not any(vec) or not all(math.isfinite(x) for x in vec):
+        raise RuntimeError("empty, null or non-finite embedding")
+    return [float(x) for x in vec]
 
 
 def _timed(store: dict, key: str, fn, costs: dict, kind: str):
@@ -101,8 +104,16 @@ def prepare(texts: dict[str, str], queries: list[str], cache: Cache,
     """Run ``steps`` (a subset of `STEPS`, in that order). Two runs may share
     a cache only with disjoint steps: each step writes its own files, its
     costs included (``costs_<step>``)."""
+    unknown = set(steps) - set(STEPS)
+    if unknown:
+        raise ValueError(f"unknown steps: {', '.join(sorted(unknown))}")
     emb = _Embed(url, 4096, num_thread)
     for step in [s for s in STEPS if s in steps]:
+        contexts = cache.load("doc_contexts") if step == "ctx_passage_vectors" else {}
+        if step == "ctx_passage_vectors" and not all(k in contexts for k in texts):
+            # Run after doc_contexts has finished, never next to it: a missing
+            # context is not a failed one.
+            raise RuntimeError("doc_contexts is incomplete; finish it first")
         costs = cache.load(f"costs_{step}")
         data = cache.load(step)
         todo = [k for k in (queries if step == "query_vectors" else texts) if k not in data]
@@ -121,7 +132,7 @@ def prepare(texts: dict[str, str], queries: list[str], cache: Cache,
                 except ContextError as exc:      # counted, never an empty context
                     data[key] = {"error": str(exc)}
             elif step in ("passage_vectors", "ctx_passage_vectors"):
-                ctx = cache.load("doc_contexts").get(key) if step.startswith("ctx") else None
+                ctx = contexts.get(key) if step.startswith("ctx") else None
                 if step.startswith("ctx") and not isinstance(ctx, str):
                     continue                       # no context: not embedded, reported
                 parts = [contextual(ctx, p) if ctx else p for p in split(texts[key])]
@@ -140,15 +151,15 @@ def _sample(texts: dict[str, str], writer, costs: dict) -> list[dict]:
     """Per-passage contexts for the first passages of the longest documents:
     enough to state what one costs, not enough to rank with."""
     out = []
-    for key in sorted(texts, key=lambda k: -len(texts[k]))[:3]:
+    for key in sorted(texts, key=lambda k: (-len(texts[k]), k))[:3]:
         for p in split(texts[key])[:SAMPLE // 3]:
             t = time.time()
             try:
                 ctx = writer.write(passage_prompt(texts[key], p))
+                costs.setdefault("passage_context", []).append(round(time.time() - t, 2))
             except ContextUnavailable:
                 raise
             except ContextError as exc:
                 ctx = {"error": str(exc)}
-            costs.setdefault("passage_context", []).append(round(time.time() - t, 2))
             out.append({"file": key, "context": ctx})
     return out

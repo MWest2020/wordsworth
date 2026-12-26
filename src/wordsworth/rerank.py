@@ -70,7 +70,8 @@ class HttpReranker:
         except Exception as exc:          # network, timeout, HTTP, bad body
             raise RerankError(f"rerank failed: {type(exc).__name__}") from exc
         if len(results) != len(texts) or sorted(by_index) != list(range(len(texts))):
-            raise RerankError(f"rerank scored {len(by_index)} of {len(texts)} candidates")
+            raise RerankError(f"rerank answered {len(results)} scores for {len(by_index)} "
+                              f"distinct of {len(texts)} candidates")
         return [by_index[i] for i in range(len(texts))]
 
 

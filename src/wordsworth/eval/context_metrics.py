@@ -5,7 +5,36 @@ from __future__ import annotations
 import statistics
 
 from .. import lexical
+from ..config import settings
+from ..rag_sources import _PER_SOURCE, CHARS_PER_TOKEN, GENERATOR_CONTEXT
 from .woo_collection import thirds
+
+
+def tokens(text: str) -> float:
+    """Estimated generator tokens (`rag_sources.CHARS_PER_TOKEN`)."""
+    return len(text) / CHARS_PER_TOKEN
+
+
+def in_window(sources: list[tuple[str, str]], question: str) -> set[str]:
+    """The documents of ``sources`` whose id line survives the window.
+
+    Ollama cuts a prompt longer than its window by keeping its first few
+    tokens and its *end* (seen on the agent host: a 700-token prompt at
+    ``num_ctx`` 256 was evaluated as 130 tokens and its first sentence was
+    gone), so what survives is the question and the last sources, and the
+    instructions and the first sources go. A source counts when its
+    ``[id]`` line is inside: without it the model cannot cite it. An
+    estimate: tokens as characters / 2.8, the window less the answer
+    (``WORDSWORTH_LLM_NUM_PREDICT``) and the question."""
+    room = GENERATOR_CONTEXT - settings.llm_num_predict - tokens(question) - _PER_SOURCE
+    kept: set[str] = set()
+    for doc_id, text in reversed(sources):
+        room -= tokens(text)
+        if room < _PER_SOURCE:
+            break
+        kept.add(doc_id)
+        room -= _PER_SOURCE
+    return kept
 
 
 def summary(rows, lengths):
