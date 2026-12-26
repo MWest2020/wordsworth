@@ -161,7 +161,7 @@ def test_a_question_too_long_is_refused_before_retrieval(monkeypatch):
 
 
 def test_a_later_source_without_useful_room_is_dropped_not_cut():
-    first = _words(1, "a") + " " + "x" * int(3300 * 2.8)
+    first = _words(1, "a") + " " + "x" * int(3300 * prompt_budget.CHARS_PER_TOKEN)
     sources = [Source("a", first), Source("b", _words(500, "b")), Source("c", "klein")]
     fitted = fit("vraag", sources, 4096, 512)
     assert [s.document_id for s in fitted.sources] == ["a"]
@@ -193,3 +193,9 @@ def test_a_generator_with_its_own_window_is_fitted_to_that_window():
 def test_a_non_object_response_is_a_generation_error(monkeypatch):
     with pytest.raises(GenerationError, match="not a JSON object"):
         _ollama(monkeypatch, [], []).generate("vraag", [Source("d1", "tekst")])
+
+
+def test_the_estimate_is_not_below_what_production_evaluated():
+    """The first production /ask over passages: 9,036 characters, evaluated by
+    Ollama 0.6.8 as 3,512 tokens with the chat template (2026-12-26)."""
+    assert tokens("x" * 9036) + prompt_budget.TEMPLATE >= 3512

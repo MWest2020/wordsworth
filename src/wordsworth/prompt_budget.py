@@ -24,11 +24,14 @@ from dataclasses import dataclass, field
 
 from .generator import Source, _prompt
 
-#: Characters per token of the local model (llama3.2) on Dutch text. Measured
-#: 2026-12-26: 5,444 characters were 1,896 tokens on the agent host (2.9), and
-#: on the cluster's Ollama 0.6.8 1,910 characters were 644 tokens with the chat
-#: template (3.0). Rounded down so the estimate errs towards "too big".
-CHARS_PER_TOKEN = 2.8
+#: Characters per token of the local model (llama3.2) on Dutch text. Plain
+#: text measured 2.9-3.1 (2026-12-26, agent host and the cluster), but the
+#: first production `/ask` over passages was 9,036 characters evaluated as
+#: 3,512 tokens with the template (2.57): pseudonym tokens such as
+#: ``[LOCATION:c3098247]`` and figures are dense. At 2.8 that prompt was
+#: estimated at 3,371, *under* what the model read. Rounded down from 2.57 so
+#: the estimate errs towards "too big" on de-identified text too.
+CHARS_PER_TOKEN = 2.5
 #: Tokens around each source: the bracketed id (a uuid is dense in tokens)
 #: and the blank lines between sources.
 PER_SOURCE = 30
@@ -60,15 +63,15 @@ class Fit:
 
 
 def tokens(text: str) -> int:
-    """Estimated tokens of ``text`` for the local model: characters / 2.8,
-    rounded up, in integers (5/14) so no float rounding can push a fitted
+    """Estimated tokens of ``text`` for the local model: characters / 2.5,
+    rounded up, in integers (2/5) so no float rounding can push a fitted
     prompt one token past its limit."""
-    return (len(text) * 5 + 13) // 14
+    return (len(text) * 2 + 4) // 5
 
 
 def _chars(room: int) -> int:
     """The most characters that `tokens` counts as at most ``room``."""
-    return room * 14 // 5
+    return room * 5 // 2
 
 
 def _cut(text: str, chars: int) -> str:

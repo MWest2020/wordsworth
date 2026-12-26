@@ -25,7 +25,7 @@ def in_window(sources: list[tuple[str, str]], question: str) -> set[str]:
     gone), so what survives is the question and the last sources, and the
     instructions and the first sources go. A source counts when its
     ``[id]`` line is inside: without it the model cannot cite it. An
-    estimate: tokens as characters / 2.8, the window less the answer
+    estimate: tokens as characters / `CHARS_PER_TOKEN`, the window less the answer
     (``WORDSWORTH_LLM_NUM_PREDICT``) and the question."""
     room = ask_settings.num_ctx - settings.llm_num_predict - tokens(question) - _PER_SOURCE
     kept: set[str] = set()
