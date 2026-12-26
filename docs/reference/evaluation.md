@@ -416,3 +416,35 @@ BM25 filtered to the pool's ids, kNN exact in-process -- and its absolute
 numbers are not comparable with the full-index ones above; the comparison
 between configurations is. The passage vectors are cached, so a dropped run
 resumes.
+
+## Contextual passages and rerank (offline)
+
+Change `contextual-passages-and-rerank` measures Anthropic's contextual
+retrieval steps on the same derived Woo collection, offline and with local
+models only:
+
+```bash
+# the model work, cached and resumable (hours on CPU)
+python scripts/eval/woo_context_eval.py prepare herkomst.jsonl TEXTS CACHE \
+    --ollama-url http://127.0.0.1:11434 --threads 2
+# the scores; add --rerank-url for the cross-encoder
+python scripts/eval/woo_context_eval.py score herkomst.jsonl TEXTS CACHE
+```
+
+`TEXTS` holds one `<file name>.txt` per document, the text of the published
+PDF as `pdf_text.positioned_text` extracts it. It reads text files and local
+models and writes only `CACHE`: never the production database or index.
+
+**Not comparable with the full-index numbers above.** The pool is the 194 Woo
+documents with text and nothing else, so every configuration scores higher
+than on the production index; BM25 alone is measured in the same run and is
+the reference. The text is the published text, not the de-identified text,
+and BM25 runs in process (`lexical.py`) without the Dutch stemmer.
+
+Per configuration and length third it reports `recall@8` (documents by their
+best passage), `passage@8` (a passage of the relevant document is among the 8
+the model reads), `stage1` (the first stage held it at all), `words` (size of
+the sources) and `docs` (how many documents the 8 passages come from), plus
+the cost of every model call and the share of context words that do not occur
+in the document. Results: `openspec/changes/contextual-passages-and-rerank/tasks.md`,
+section 4.
