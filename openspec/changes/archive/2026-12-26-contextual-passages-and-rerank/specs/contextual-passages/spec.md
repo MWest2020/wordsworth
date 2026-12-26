@@ -5,8 +5,8 @@
 A passage context SHALL be written by a local model from the document's own
 de-identified text only (its head, and for a per-passage context the passage).
 It SHALL NOT be given the file name, the dossier title, the decision page or
-any other metadata. It SHALL be stored with the model and the prompt version
-that wrote it.
+any other metadata. If a context is ever stored, it SHALL be stored with the
+model and the prompt version that wrote it.
 
 #### Scenario: The prompt holds only document text
 
@@ -25,7 +25,7 @@ A context that is empty after that SHALL be a `ContextError`.
 
 - **WHEN** the model answers with a context containing `[PERSOON:3fa9c2d1]`
   or a bare `9e9d0346`
-- **THEN** the stored context contains neither
+- **THEN** the resulting context contains neither
 
 ### Requirement: A context that cannot be written is an error
 
