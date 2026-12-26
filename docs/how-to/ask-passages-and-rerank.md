@@ -47,6 +47,11 @@ are dropped. The answer says what happened:
            "sources_dropped": ["<id>", "<id>", "<id>"], "source_cut": "<id>"}
 ```
 
+Sizes are estimated at 2.5 characters per token: de-identified text is denser
+than plain text (a production prompt of 9,036 characters was 3,512 tokens,
+2.57 per token, because of pseudonym tokens and figures), so the 2.9-3.1
+measured on plain text would underestimate it.
+
 A question too long to leave room for the answer and one source is a 422. If
 Ollama reports a prompt past the window less the answer anyway (the estimate was wrong), the
 request fails with a generation error rather than returning that answer. To
