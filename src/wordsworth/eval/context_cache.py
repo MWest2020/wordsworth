@@ -1,0 +1,125 @@
+# SPDX-License-Identifier: MIT
+"""The model work behind the contextual-retrieval evaluation, cached and resumable.
+
+Everything the scoring needs from a model is computed once and kept in one JSON
+file per kind under CACHE, keyed by file name: a dropped run resumes where it
+stopped, and the scoring itself (`woo_context_eval.py score`) needs no model
+except the reranker. On a CPU-only host this is hours of work, so the order
+puts the cheap, most telling parts first.
+
+Read-only: it reads text files and calls local models; it writes only CACHE.
+"""
+from __future__ import annotations
+
+import json
+import sys
+import time
+from pathlib import Path
+
+from ..embedder import OllamaEmbedder
+from ..passage_context import (ContextError, contextual, document_prompt,
+                               passage_prompt)
+from ..passages import split
+
+#: In this order: what the production-shaped stage 1 needs (document vectors)
+#: before the contextual vectors, and the per-passage sample (cost only) last.
+STEPS = ("query_vectors", "doc_contexts", "passage_vectors", "doc_vectors",
+         "ctx_passage_vectors", "passage_context_sample")
+#: Passages whose per-passage context is generated, to state its cost.
+SAMPLE = 12
+
+
+def log(msg: str) -> None:
+    print(time.strftime("%H:%M:%S"), msg, file=sys.stderr, flush=True)
+
+
+class Cache:
+    def __init__(self, root: Path):
+        self.root = root
+        root.mkdir(parents=True, exist_ok=True)
+
+    def load(self, name: str) -> dict:
+        p = self.root / f"{name}.json"
+        return json.loads(p.read_text()) if p.exists() else {}
+
+    def save(self, name: str, data: dict) -> None:
+        tmp = self.root / f"{name}.json.tmp"
+        tmp.write_text(json.dumps(data))
+        tmp.replace(self.root / f"{name}.json")
+
+
+class _Embed:
+    """`OllamaEmbedder` with the context window and threads pinned for the run."""
+
+    def __init__(self, url: str, num_ctx: int, num_thread: int):
+        self._e = OllamaEmbedder(url, "bge-m3", 1024)
+        self._opts = {"num_ctx": num_ctx, "num_thread": num_thread}
+
+    def one(self, text: str) -> list[float]:
+        import urllib.request
+        body = json.dumps({"model": "bge-m3", "prompt": text, "keep_alive": "30m",
+                           "options": self._opts}).encode()
+        req = urllib.request.Request(f"{self._e.url}/api/embeddings", data=body,
+                                     headers={"Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=1800) as resp:
+            vec = json.loads(resp.read()).get("embedding")
+        if not vec or not any(vec):
+            raise RuntimeError("empty embedding")
+        return [float(x) for x in vec]
+
+
+def _timed(store: dict, key: str, fn, costs: dict, kind: str):
+    t = time.time()
+    store[key] = fn()
+    costs.setdefault(kind, []).append(round(time.time() - t, 2))
+
+
+def prepare(texts: dict[str, str], queries: list[str], cache: Cache,
+            writer, url: str, num_thread: int = 2) -> None:
+    emb = _Embed(url, 4096, num_thread)
+    costs = cache.load("costs")
+    for step in STEPS:
+        data = cache.load(step)
+        todo = [k for k in (queries if step == "query_vectors" else texts) if k not in data]
+        if step == "passage_context_sample":
+            todo = [] if data else ["sample"]
+        log(f"{step}: {len(todo)} to do")
+        for n, key in enumerate(todo, 1):
+            if step == "query_vectors":
+                _timed(data, key, lambda: emb.one(key), costs, step)
+            elif step == "doc_contexts":
+                try:
+                    _timed(data, key, lambda: writer.write(document_prompt(texts[key])),
+                           costs, step)
+                except ContextError as exc:      # counted, never an empty context
+                    data[key] = {"error": str(exc)}
+            elif step in ("passage_vectors", "ctx_passage_vectors"):
+                ctx = cache.load("doc_contexts").get(key) if step.startswith("ctx") else None
+                if step.startswith("ctx") and not isinstance(ctx, str):
+                    continue                       # no context: not embedded, reported
+                parts = [contextual(ctx, p) if ctx else p for p in split(texts[key])]
+                _timed(data, key, lambda: [emb.one(p) for p in parts], costs, step)
+            elif step == "doc_vectors":
+                _timed(data, key, lambda: emb.one(texts[key]), costs, step)
+            else:
+                data["sample"] = _sample(texts, writer, costs)
+            cache.save(step, data)
+            cache.save("costs", costs)
+            if n % 10 == 0:
+                log(f"  {step} {n}/{len(todo)}")
+
+
+def _sample(texts: dict[str, str], writer, costs: dict) -> list[dict]:
+    """Per-passage contexts for the first passages of the longest documents:
+    enough to state what one costs, not enough to rank with."""
+    out = []
+    for key in sorted(texts, key=lambda k: -len(texts[k]))[:3]:
+        for p in split(texts[key])[:SAMPLE // 3]:
+            t = time.time()
+            try:
+                ctx = writer.write(passage_prompt(texts[key], p))
+            except ContextError as exc:
+                ctx = {"error": str(exc)}
+            costs.setdefault("passage_context", []).append(round(time.time() - t, 2))
+            out.append({"file": key, "context": ctx})
+    return out

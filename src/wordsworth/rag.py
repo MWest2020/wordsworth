@@ -8,8 +8,9 @@ never returned as fabricated prose."""
 from __future__ import annotations
 
 from .embedder import Embedder
-from .generator import Answer, Generator, Source
-from .hybrid import hybrid_search
+from .generator import Answer, Generator
+from .rag_sources import sources as choose_sources
+from .rerank import Reranker
 from .search_index import SearchIndex
 
 NO_GROUNDED_ANSWER = "Geen onderbouwd antwoord: de bronnen dekken deze vraag niet."
@@ -21,9 +22,12 @@ def ask(
     embedder: Embedder,
     generator: Generator,
     k: int = 5,
+    only: list[str] | None = None,
+    reranker: Reranker | None = None,
 ) -> Answer:
-    hits = hybrid_search(index, embedder, query, size=k)
-    sources = [Source(h.document_id, h.text or "") for h in hits]
+    # ``only``: the dossier scope, None for every dossier (today's /ask). Which
+    # sources, and how they are chosen, is `rag_sources` (all off by default).
+    sources = choose_sources(query, index, embedder, k, only=only, reranker=reranker)
     retrieved_ids = {s.document_id for s in sources}
 
     answer = generator.generate(query, sources)
