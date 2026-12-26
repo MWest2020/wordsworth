@@ -35,7 +35,7 @@ model's window silently.
   characters per token (measured 2.9-3.1), erring towards "too big".
 - **Loud when it cannot fit.** A question that leaves no room for the answer or
   for any source is refused with **422** and a message, before the model is
-  called. After the call, a `prompt_eval_count` at or past the window less the
+  called. After the call, a `prompt_eval_count` past the window less the
   answer is a `GenerationError` (the estimate was wrong; the answer is refused,
   not returned).
 - **Reported, not hidden.** `/ask` returns `budget`: the window, the estimated

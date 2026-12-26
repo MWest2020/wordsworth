@@ -64,7 +64,7 @@ What was dropped or cut SHALL be returned with the answer, and only sources
 that were sent can be cited.
 
 A question that leaves no room for the answer or for any source SHALL be
-refused before the model is called. A prompt the model reports as reaching the
+refused before the model is called. A prompt the model reports as longer than the
 window less the answer SHALL fail the request; its answer is never returned.
 
 #### Scenario: Sources past the window are dropped and reported
@@ -82,5 +82,5 @@ window less the answer SHALL fail the request; its answer is never returned.
 
 #### Scenario: A prompt at the window fails loud
 
-- **WHEN** the model reports a prompt of at least the window less the answer
+- **WHEN** the model reports a prompt longer than the window less the answer
 - **THEN** the request fails with a generation error and no answer is returned

@@ -130,12 +130,12 @@ class OllamaGenerator:
             raise GenerationError(f"ollama {what} failed: {exc}") from exc
 
     def _check_window(self, body: dict) -> None:
-        """The backstop behind `prompt_budget`: a prompt Ollama evaluated at
-        (or past) the room left for the answer was cut, or will be shifted
+        """The backstop behind `prompt_budget`: a prompt Ollama evaluated past
+        the room left for the answer was cut, or will be shifted
         while answering. Ollama counts only tokens it did not have cached, so
         this catches an estimate that was wrong, not every cut."""
         evaluated = body.get("prompt_eval_count")
-        if isinstance(evaluated, int) and evaluated >= self.num_ctx - self.num_predict:
+        if isinstance(evaluated, int) and evaluated > self.num_ctx - self.num_predict:
             raise GenerationError(
                 f"ollama generate: the prompt was {evaluated} tokens, the window "
                 f"{self.num_ctx} less {self.num_predict} for the answer; Ollama cuts "

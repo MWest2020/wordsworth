@@ -1061,9 +1061,8 @@ def create_app(
                     (no cloud in the critical path). ``dossier`` is optional
                     and only narrows, resolved as for ``/search``; without it
                     every dossier is searched, as before."""
-                    from .rag import ask as run_ask
-
                     from .prompt_budget import PromptTooLong
+                    from .rag import ask as run_ask
 
                     only = _scope(dossier) if dossier is not None else None
                     try:
