@@ -84,12 +84,19 @@ def reciprocal_rank(ranked: list[str], relevant: set[str]) -> float:
 
 
 def build(herkomst: Path, session):
-    rows = [json.loads(line) for line in herkomst.read_text().splitlines() if line.strip()]
     live = {f: (k, n) for f, k, n in session.execute(
         select(Document.filename, Document.object_key,
                func.length(DocumentText.anonymized_text))
         .join(DocumentText, DocumentText.document_id == Document.id)
         .where(Document.superseded_by.is_(None), Document.filename.is_not(None)))}
+    return build_from(herkomst, live)
+
+
+def build_from(herkomst: Path, live: dict[str, tuple[str, int]]):
+    """The collection over ``live``: file name -> (document id, text length).
+    `build` reads it from the database; the offline evaluation from text files,
+    with the file name as the id (change contextual-passages-and-rerank)."""
+    rows = [json.loads(line) for line in herkomst.read_text().splitlines() if line.strip()]
     unmatched = [r["bestand"] for r in rows if r["bestand"] not in live]
     rows = [r for r in rows if r["bestand"] in live]
     lengths = {live[r["bestand"]][0]: live[r["bestand"]][1] or 0 for r in rows}

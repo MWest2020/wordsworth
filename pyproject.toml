@@ -32,6 +32,9 @@ dependencies = [
     # rechtstreeks gebruiken betekent zelf verklaren, anders verdwijnt hij bij
     # de eerste keer dat zeef iets anders kiest.
     "scipy>=1.11",
+    # Matrix cosine in the offline evaluation (eval/context_score.py). Came
+    # along with scipy; used directly, so declared (BSD-3-Clause).
+    "numpy>=1.26",
     "sqlalchemy>=2",
     "uvicorn[standard]>=0.30",
     "gunicorn>=23.0",

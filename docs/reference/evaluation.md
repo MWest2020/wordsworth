@@ -416,3 +416,65 @@ BM25 filtered to the pool's ids, kNN exact in-process -- and its absolute
 numbers are not comparable with the full-index ones above; the comparison
 between configurations is. The passage vectors are cached, so a dropped run
 resumes.
+
+## Contextual passages and rerank (offline)
+
+Change `contextual-passages-and-rerank` measures Anthropic's contextual
+retrieval steps on the same derived Woo collection, offline and with local
+models only:
+
+```bash
+# the model work, cached and resumable (hours on CPU)
+python scripts/eval/woo_context_eval.py prepare herkomst.jsonl TEXTS CACHE \
+    --ollama-url http://127.0.0.1:11434 --threads 2
+# the scores; add --rerank-url for the cross-encoder
+python scripts/eval/woo_context_eval.py score herkomst.jsonl TEXTS CACHE
+```
+
+`TEXTS` holds one `<file name>.txt` per document, the text of the published
+PDF as `pdf_text.positioned_text` extracts it. It reads text files and local
+models and writes only `CACHE`: never the production database or index.
+
+**Not comparable with the full-index numbers above.** The pool is the 194 Woo
+documents with text and nothing else, so every configuration scores higher
+than on the production index; BM25 alone is measured in the same run and is
+the reference. The text is the published text, not the de-identified text,
+and BM25 runs in process (`lexical.py`) without the Dutch stemmer.
+
+Per configuration and length third it reports `recall@8` (documents by their
+best passage), `passage@8` (a passage of the relevant document is among the 8
+the model reads), `stage1` (the first stage held it at all), `words` (size of
+the sources) and `docs` (how many documents the 8 passages come from), plus
+the cost of every model call and the share of context words that do not occur
+in the document. Results: `openspec/changes/contextual-passages-and-rerank/tasks.md`,
+section 4.
+
+Outcome, 2026-12-26 (agent host, 194 documents; passage configurations judged
+on `passage@8`, what reaches the model; full table in tasks.md 4.1):
+
+| configuration | short | middle | long |
+|---|---|---|---|
+| BM25 alone, recall@8 (reference) | 0.731 | 0.933 | 0.882 |
+| production (RRF, document kNN), recall@8 | 0.731 | 0.933 | 0.824 |
+| passages, no context, passage@8 | 0.731 | 0.833 | 0.824 |
+| passages, extractive summary as context, passage@8 | 0.808 | 0.833 | 0.853 |
+| passages, LLM context in BM25, passage@8 | 0.731 | 0.833 | 0.824 |
+| passages, rerank 10 candidates x 40 words, passage@8 | 0.731 | 0.833 | 0.794 |
+
+No configuration reaches BM25's middle and long thirds: the 20 documents of
+stage 1 hold the right one for 0.933 / 0.912 at most, and the passage stage
+loses some of those. The LLM context adds nothing over the bare passages, and
+six of ten hand-read contexts state something their document does not
+support. The extractive summary as context (no model) is the best variant. The
+affordable reranker (14 s median) does not help. In this pool the production
+ranking is almost as good as BM25, so the harness does not reproduce the
+October gap on the full index.
+
+What the passage sources do change is what reaches the model. Ollama cuts a
+prompt past its window by keeping the end, so with whole documents the
+instructions and the best-ranked sources go first (checked on Ollama 0.32 on
+the agent host; wordsworth #653). Estimated with `window@8` (a source counts
+when its `[id]` line survives 4,096 tokens less the answer and the question):
+at `/ask`'s default k = 5 the right document reaches the model for 78% of the
+known items with passages (about 900 words) and 13% with whole documents
+(about 3,700 words). At k = 8 neither fits: 26% and 3%.
