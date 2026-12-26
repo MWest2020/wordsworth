@@ -188,3 +188,8 @@ def test_a_generator_with_its_own_window_is_fitted_to_that_window():
     answer = ask("windpark", idx, emb, rec, k=1)
     assert answer.budget["num_ctx"] == 1024 and answer.budget["source_cut"] == "d1"
     assert _size("windpark", rec.seen) <= 1024 - 256
+
+
+def test_a_non_object_response_is_a_generation_error(monkeypatch):
+    with pytest.raises(GenerationError, match="not a JSON object"):
+        _ollama(monkeypatch, [], []).generate("vraag", [Source("d1", "tekst")])
