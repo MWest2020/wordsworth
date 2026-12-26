@@ -20,9 +20,10 @@ the reason applies to it at least as much. Mark decided on 2026-12-26 that
 - A deployment without a dossier store (no database) keeps answering over
   everything, exactly as `/search` does there.
 
-**BREAKING** for callers of `/ask` that leave `dossier` out. No caller in the
-repositories does (the console does not call `/ask`); an outside script would
-get a 400 telling it what to add.
+**BREAKING** for callers of `/ask` that leave `dossier` out. In the
+repositories that is the CLI's `wordsworth ask`, which gains a required
+`--dossier` like `search` and `hybrid`; the console does not call `/ask`. An
+outside script gets a 400 telling it what to add.
 
 ## Capabilities
 
@@ -34,6 +35,7 @@ get a 400 telling it what to add.
 ## Impact
 
 - Code: `/ask` in `api.py` resolves `dossier` with the same `_scope` as
-  `/search`; tests.
-- Docs: `docs/how-to/ask-passages-and-rerank.md`.
+  `/search`; `wordsworth ask --dossier` in `client.py`; tests.
+- Docs: `docs/how-to/ask-passages-and-rerank.md`, `docs/reference/cli.md`,
+  `README.md`.
 - Rollback: revert the image digest; no data change.

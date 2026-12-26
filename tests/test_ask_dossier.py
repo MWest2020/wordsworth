@@ -54,3 +54,14 @@ def test_an_unknown_dossier_is_a_400(session_factory):
     c = _client(session_factory)
     r = c.get("/ask", params={"q": "vergunning", "dossier": "bestaat-niet"})
     assert r.status_code == 400
+
+
+def test_without_a_database_ask_answers_unscoped():
+    """No dossier store, nothing to scope to: /ask answers over everything,
+    as /search does there (spec dossiers, 'A search states its scope')."""
+    emb, index = DeterministicEmbedder(dim=64), InMemoryIndex()
+    for doc_id, text, ds in (("a", "vergunning hier", "x"), ("b", "vergunning elders", "y")):
+        index.index(doc_id, text, doc_id, vector=emb.embed([text])[0], dossiers=[ds])
+    c = TestClient(create_app(search_index=index, embedder=emb, generator=Counting()))
+    r = c.get("/ask", params={"q": "vergunning", "k": 5})
+    assert r.status_code == 200 and set(r.json()["citations"]) == {"a", "b"}
