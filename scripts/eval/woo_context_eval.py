@@ -25,7 +25,7 @@ import argparse
 import json
 from pathlib import Path
 
-from wordsworth.eval.context_cache import Cache, prepare
+from wordsworth.eval.context_cache import STEPS, Cache, prepare
 from wordsworth.eval.woo_collection import build_from
 from wordsworth.passage_context import OllamaContextWriter
 
@@ -55,6 +55,9 @@ def main() -> None:
     ap.add_argument("--ollama-url", default="http://127.0.0.1:11434")
     ap.add_argument("--context-model", default="llama3.2:3b")
     ap.add_argument("--threads", type=int, default=2)
+    ap.add_argument("--steps", default=",".join(STEPS),
+                    help="prepare only these steps (comma-separated); runs sharing "
+                         "a cache must not share a step")
     ap.add_argument("--rerank-url")
     ap.add_argument("--rerank-candidates", type=int, default=20)
     ap.add_argument("--rerank-words", type=int, default=0,
@@ -71,7 +74,8 @@ def main() -> None:
         writer = OllamaContextWriter(args.ollama_url, args.context_model,
                                      num_thread=args.threads)
         prepare(texts, sorted({q for q, _ in queries.values()}), cache, writer,
-                args.ollama_url, num_thread=args.threads)
+                args.ollama_url, num_thread=args.threads,
+                steps=set(args.steps.split(",")))
         return
     from wordsworth.eval.context_score import report
     print(json.dumps(report(texts, queries, lengths, info, cache, args),

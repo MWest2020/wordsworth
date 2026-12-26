@@ -75,10 +75,13 @@ def _timed(store: dict, key: str, fn, costs: dict, kind: str):
 
 
 def prepare(texts: dict[str, str], queries: list[str], cache: Cache,
-            writer, url: str, num_thread: int = 2) -> None:
+            writer, url: str, num_thread: int = 2, steps=STEPS) -> None:
+    """Run ``steps`` (a subset of `STEPS`, in that order). Two runs may share
+    a cache only with disjoint steps: each step writes its own files, its
+    costs included (``costs_<step>``)."""
     emb = _Embed(url, 4096, num_thread)
-    costs = cache.load("costs")
-    for step in STEPS:
+    for step in [s for s in STEPS if s in steps]:
+        costs = cache.load(f"costs_{step}")
         data = cache.load(step)
         todo = [k for k in (queries if step == "query_vectors" else texts) if k not in data]
         if step == "passage_context_sample":
@@ -104,7 +107,7 @@ def prepare(texts: dict[str, str], queries: list[str], cache: Cache,
             else:
                 data["sample"] = _sample(texts, writer, costs)
             cache.save(step, data)
-            cache.save("costs", costs)
+            cache.save(f"costs_{step}", costs)
             if n % 10 == 0:
                 log(f"  {step} {n}/{len(todo)}")
 

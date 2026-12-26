@@ -125,6 +125,15 @@ def _run(fn, queries, lengths):
     return summary(rows, lengths)
 
 
+def _costs(cache) -> dict[str, list[float]]:
+    """Seconds per model call, by kind, from every ``costs*`` file."""
+    out: dict[str, list[float]] = {}
+    for path in sorted(cache.root.glob("costs*.json")):
+        for kind, values in cache.load(path.stem).items():
+            out.setdefault(kind, []).extend(values)
+    return out
+
+
 def report(texts, queries, lengths, info, cache, args):
     h = Harness(texts, cache)
     out = {"collection": {k: v for k, v in info.items() if k != "unmatched"},
@@ -133,7 +142,7 @@ def report(texts, queries, lengths, info, cache, args):
                      "doc_contexts": len(h.llm), "doc_vectors": len(h.dvec)},
            "costs_s": {k: {"n": len(v), "median": round(statistics.median(v), 1),
                            "p95": round(sorted(v)[int(0.95 * (len(v) - 1))], 1)}
-                       for k, v in cache.load("costs").items() if v},
+                       for k, v in _costs(cache).items() if v},
            "invented_terms": invented(h.llm, texts),
            "context_errors": sum(1 for v in cache.load("doc_contexts").values()
                                  if not isinstance(v, str))}
