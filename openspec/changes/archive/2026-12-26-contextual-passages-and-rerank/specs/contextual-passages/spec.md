@@ -38,15 +38,19 @@ context SHALL never be stored or matched in its place.
 - **WHEN** the model answers `{"context": ""}`
 - **THEN** `ContextError` is raised
 
-### Requirement: Contexts stay off until measured
+### Requirement: Model-written contexts are not used for ranking
 
-Contexts SHALL be used for ranking only behind a setting that defaults to off,
-and SHALL NOT be switched on in production before the evaluation of change
-`contextual-passages-and-rerank` has met its success criteria and Mark has
-decided. The evaluation SHALL report the share of each context's content words
-that do not occur in its document.
+A context written by a model SHALL NOT be used for ranking in production: not
+in the keyword match and not in an embedding. Measured in change
+`contextual-passages-and-rerank` (194 Woo documents, llama3.2:3b): no recall
+gain in either half, and 6 of 10 hand-read contexts stated something their
+document does not support (Mark, 2026-12-26, wordsworth #652). The context
+writer stays for offline evaluation only; using a context for ranking needs a
+new change with a new measurement and Mark's decision. The evaluation SHALL
+report the share of each context's content words that do not occur in its
+document.
 
-#### Scenario: Default off
+#### Scenario: No context in production ranking
 
-- **WHEN** no context setting is given
-- **THEN** no passage is matched or embedded with a context
+- **WHEN** a passage is indexed, embedded or matched by the production code
+- **THEN** no model-written context is part of its text
