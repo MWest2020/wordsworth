@@ -42,3 +42,11 @@
       below the real count, so the ratio went to 2.5 (#657). A 140-sentence
       question: 422 "the question is too long for the model's window" in
       0.1 s, no model call.
+
+      What the model saw and said for question 3 (read-only replay in the API
+      pod, the same code path without the HTTP layer): sources 5 passages of
+      200 words from 5 documents, the expected document `fdcd3183` fifth;
+      9,036 characters (2.57 per token as evaluated); Ollama answered a row of
+      `[LOCATION:...]` tokens with figures and no citations, so `/ask` returned
+      the ungrounded answer -- the province names of that table are
+      pseudonymised as locations. 349 s through the API, 344 s in the replay.
