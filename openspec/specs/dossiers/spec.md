@@ -56,9 +56,10 @@ Ingestion SHALL name a dossier. Leaving it out SHALL be an error, not a default.
 
 ### Requirement: A search states its scope
 
-Searching SHALL take a dossier scope. Searching across all dossiers SHALL remain
-possible as an EXPLICIT choice and SHALL NOT be what happens when the scope is
-left out.
+Searching SHALL take a dossier scope: `/search`, `/hybrid`, and `/ask`, which
+searches before it answers (change `ask-requires-dossier`). Searching across
+all dossiers SHALL remain possible as an EXPLICIT choice and SHALL NOT be what
+happens when the scope is left out.
 
 A forgotten scope that silently means "everything" is the mistake this exists to
 make impossible. In a system that holds personal data, the widest possible answer
