@@ -14,5 +14,10 @@
 - [x] 2.5 The CLI sends the dossier and refuses to run without one.
 
 ## 3. Verify
-- [ ] 3.1 In production after the digest bump: `/ask` without `dossier` is a
+- [x] 3.1 In production after the digest bump: `/ask` without `dossier` is a
       400 with the message; with the pilot dossier it answers.
+
+      Verified 2026-12-27 (homelab#180, `sha-8f4d817`): without `dossier`, 400
+      "name a dossier, or 'alle' for every dossier" in 0.1 s; with
+      `Gooise Meren Woo-publicatie 2022` and the pilot's known question 5,
+      200 in 303 s with two verified citations.

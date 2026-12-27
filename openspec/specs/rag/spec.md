@@ -46,9 +46,13 @@ document of that dossier. A budget larger than the generator reads (its context
 window less the answer and the instructions) SHALL be refused, because the
 local model would truncate the prompt without an error.
 
+Of the chosen sources, the model receives those that fit its window, in rank
+order (Requirement: The prompt fits the model's window).
+
 #### Scenario: Sources come from hybrid retrieval
 
-- **WHEN** an ask request is served with the default settings
+- **WHEN** an ask request is served with the default settings and the top-k
+  hybrid hits fit the window
 - **THEN** the sources passed to the generator are exactly the top-k hybrid
   search hits for the query
 
@@ -99,11 +103,64 @@ index; clear PII SHALL never be sent to the model.
 ### Requirement: Ask API
 
 RAG SHALL be exposed as an opt-in `GET /ask?q=` endpoint returning the answer and
-its verified citations. An optional `dossier` parameter SHALL narrow retrieval
-to that scope, its value resolved as `/search` resolves it (names, or `alle`);
-leaving it out keeps `/ask` searching every dossier, as before this change.
+its verified citations. `/ask` SHALL take the same `dossier` scope as `/search`
+(names, or `alle` for every dossier), resolved the same way: leaving it out
+SHALL be refused with a 400 that says what to add, before anything is retrieved
+or generated, wherever dossiers can be resolved. Without a store of dossiers
+there is nothing to scope to, and `/ask` answers over everything, as `/search`
+does there.
 
 #### Scenario: Ask endpoint returns answer with citations
 
-- **WHEN** `GET /ask?q=<question>` is called
-- **THEN** it returns the generated answer and the list of verified source ids
+- **WHEN** `GET /ask?q=<question>&dossier=<name>` is called
+- **THEN** it returns the generated answer and the list of verified source ids,
+  all from that dossier
+
+#### Scenario: Ask without a scope is refused
+
+- **WHEN** `GET /ask?q=<question>` names no dossier and dossiers can be resolved
+- **THEN** it answers 400 with "name a dossier, or 'alle' for every dossier",
+  and no model is called
+
+#### Scenario: Asking over everything is possible and deliberate
+
+- **WHEN** `GET /ask?q=<question>&dossier=alle` is called
+- **THEN** it answers from all dossiers
+
+### Requirement: The prompt fits the model's window
+
+The window SHALL be set explicitly on every call of the generator
+(`WORDSWORTH_LLM_NUM_CTX`, sent as `num_ctx`), and the prompt of `/ask` SHALL
+be sized to it before the call, leaving `WORDSWORTH_LLM_NUM_PREDICT` tokens
+for the answer: the local model cuts a longer prompt without an error and
+keeps its end, dropping the instructions and the best-ranked sources (seen on
+the cluster's Ollama 0.6.8, wordsworth #653).
+
+The instructions and the question SHALL go in whole. Sources SHALL go in by
+rank, whole, while they fit; the first that does not fit SHALL be cut at a word
+boundary when a useful part of it fits, and every source after it SHALL be
+dropped; a lower-ranked source SHALL NOT take a higher-ranked one's place.
+What was dropped or cut SHALL be returned with the answer, and only sources
+that were sent can be cited.
+
+A question that leaves no room for the answer or for any source SHALL be
+refused before the model is called. A prompt the model reports as longer than the
+window less the answer SHALL fail the request; its answer is never returned.
+
+#### Scenario: Sources past the window are dropped and reported
+
+- **WHEN** the top-k sources together do not fit the window
+- **THEN** the generator receives the highest-ranked sources that fit (the last
+  of them possibly cut), and the answer's `budget` names the dropped and the
+  cut source
+
+#### Scenario: A question too long for the window is refused
+
+- **WHEN** `/ask` is called with a question that with the instructions leaves
+  no room for the answer or a source
+- **THEN** it answers 422 with a message and the model is not called
+
+#### Scenario: A prompt at the window fails loud
+
+- **WHEN** the model reports a prompt longer than the window less the answer
+- **THEN** the request fails with a generation error and no answer is returned

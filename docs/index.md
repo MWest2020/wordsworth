@@ -40,6 +40,9 @@ under `openspec/`.
   - [Why a result matched](explanation/why-a-result-matched.md) — the passage
     closest to the question against the passage that ranked the document; why
     nothing is stored; the limits.
+  - [Lessons: contextual retrieval](explanation/lessons-contextual-retrieval.md) —
+    what Anthropic's recipe did on a local CPU (contexts wrong, reranker slow),
+    the silent prompt truncation it uncovered, and "measure what reaches the model".
   - [NORA gap analysis](explanation/nora-gap-analysis.md) — wordsworth tested
     against the "Anonimiseren & Pseudonimiseren bij de Bron" target architecture;
     verdict per requirement, build order.

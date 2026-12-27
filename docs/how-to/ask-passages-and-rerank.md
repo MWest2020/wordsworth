@@ -1,15 +1,16 @@
 ---
-status: draft
-last_reviewed: 2026-12-26
+status: current
+last_reviewed: 2026-12-27
 ---
 
 # `/ask` over passages, with a reranker (all off by default)
 
 Change `contextual-passages-and-rerank`. Every switch below defaults to what
-`/ask` did before the change; nothing here is on in production. Whether any of
-it should be is measured first ([evaluation](../reference/evaluation.md),
-section "Contextual passages and rerank") and then decided by Mark
-(wordsworth #652).
+`/ask` did before the change. In production since 2026-12-27 (homelab#179):
+`WORDSWORTH_ASK_SOURCES=passages` and `WORDSWORTH_LLM_NUM_CTX=4096`. Everything
+else stays off on Mark's decision of 2026-12-26 (wordsworth #652): no
+model-written contexts, no reranker on this CPU. Why: [lessons from contextual
+retrieval](../explanation/lessons-contextual-retrieval.md).
 
 ## The switches
 
@@ -90,4 +91,5 @@ seconds. That is why the candidates and the words per candidate are settings.
 `passage_context.py` writes a one-to-two sentence context per document (or per
 passage) with a local model, from the document's own de-identified text only,
 and strips pseudonym tokens from the answer afterwards. It is used by the
-evaluation; production does not store or use contexts yet.
+evaluation; production does not store or use contexts, and by decision will
+not use them for ranking (spec `contextual-passages`).
