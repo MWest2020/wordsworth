@@ -231,6 +231,9 @@ class ReversibleAnonymizer:
         result = self._deterministic.anonymize(text)  # keyed deterministic tokens
         body = result.text
         if not body.strip():
+            # The lists in force, also for an empty text: else `only_outdated`
+            # selects this document again on every run.
+            result.lists_hash = self._lists.hash
             return result
         try:
             entities = self._detect(body)

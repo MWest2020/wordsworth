@@ -133,11 +133,17 @@ eenmanszaak is een natuurlijk persoon.
 Drie gevallen blijven gemaskeerd, voor het hele document (vervangen gaat op
 waarde):
 
-- **Een achternaam die een plaats is** (`de Vries`, `Van Dongen`, `J. Hoorn`):
-  na een partikel achter een naam, initiaal of aanhef; na een hoofdletter-
-  partikel of `de`/`ter`/`ten`; direct na een gedetecteerde persoon.
-- **De plaats van een woonadres**: direct na een postcode-token of na
-  `<straat> <nummer>`. Een postbus is geen woonadres en houdt zijn plaats.
+- **Een achternaam die een plaats is** (`de Vries`, `Van Dongen`, `J.P. Hoorn`,
+  `DE VRIES`, `Jansen-Hoorn`, `Vries, H. de`): na een partikel achter een naam,
+  initialen of aanhef; na een hoofdletterpartikel of `de`/`ter`/`ten`; direct na
+  een gedetecteerde persoon; en overal als het woord deel is van een
+  gedetecteerde naam (`Elst` naast `Sanne Elst`). Woonplaatsen die met een
+  partikel beginnen (`De Waal`) staan niet op de lijst, tenzij het een gemeente
+  is (`De Bilt`) of de aanvulling ze noemt (`Ter Apel`).
+- **De plaats van een woonadres**: direct na een postcode-token, na
+  `<straat> <nummer>` of na een gedetecteerd adres. Een postbus is geen
+  woonadres en houdt zijn plaats.
+- **Een deny-regel wint**: wat `deny.json` toevoegt, valt nooit als openbaar weg.
 - Een **rol** met een plaats (`de burgemeester van Utrecht`) is geen naam en
   blijft leesbaar; staat er een naam in, dan wordt die gemaskeerd.
 

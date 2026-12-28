@@ -27,12 +27,12 @@ def _seeded_people() -> list[tuple[str, str]]:
     return out
 
 
-@pytest.mark.parametrize("with_person", [True, False])
+@pytest.mark.parametrize("with_person", ["none", "first name", "full name"])
 def test_no_seeded_surname_survives_as_a_place(with_person):
     """The brake, as for the allow list: on the evaluation corpus, every word of
     a seeded person's name that is also a place is reported as LOCATION (the
-    worst case: the detector took the surname for a village), with and without
-    the full name also found as PERSON. None may survive."""
+    worst case: the detector took the surname for a village), with nothing else,
+    with the first name or with the full name also found as PERSON. None may survive."""
     public = DetectionLists.load(LIJSTEN).public
     exercised = 0
     for text, name in _seeded_people():
@@ -41,8 +41,10 @@ def test_no_seeded_surname_survives_as_a_place(with_person):
             continue
         exercised += 1
         found = [("LOCATION", w) for w in words]
-        if with_person:
+        if with_person == "first name":
             found.append(("PERSON", name.split()[0]))
+        elif with_person == "full name":
+            found.append(("PERSON", name))
         r = _run(text, *found)
         for w in words:
             assert not re.search(r"(?<!\w)" + re.escape(w) + r"(?!\w)", r.text), (name, w)

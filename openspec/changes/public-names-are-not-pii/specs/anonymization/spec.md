@@ -53,12 +53,17 @@ A place SHALL stay pseudonymised in a document when anywhere in it the same
 value stands where a person's data stands: in the position of a surname (after
 a particle that follows a name, an initial or a title; after a capitalised
 particle or after `de`, `den`, `der`, `ter`, `ten`; directly after a title or
-an initial; directly after a detected person), or as the place of a home
-address (directly after a household postcode, or after a street with a house
-number). Because replacement is by value, the place is then masked everywhere in
+initials; directly after a detected person; after a hyphen; surname first),
+or as the place of a home address (directly after a household postcode, after
+a street with a house number, or after a detected address). A value that is a
+word of a detected person's name (`Elst` when `Sanne Elst` is a person) SHALL
+stay pseudonymised wherever it stands. A woonplaats whose name starts with a
+particle (`De Waal`) SHALL NOT be a public name unless it is a municipality or
+named in the supplement. A detection added by a deny rule SHALL never be
+dropped as public. Because replacement is by value, the place is then masked everywhere in
 that document. A PO-box address is an organisation's contact address and keeps
-its place readable. A `PERSON` detection that is only a role and a public name
-(`de burgemeester van Utrecht`) is not a person's name and SHALL NOT be
+its place readable. A `PERSON` detection that is only a role, a lower-case `van` or
+`voor` and a public name (`de burgemeester van Utrecht`) is not a person's name and SHALL NOT be
 pseudonymised; a span that also holds a name SHALL be.
 
 Many Dutch surnames are place names (`de Vries`, `van Dongen`), and the
@@ -71,6 +76,17 @@ surname readable.
 - **WHEN** `Hendrik de Vries` is in a document and the detector reports `Vries`
   as `LOCATION`, with or without `Hendrik` as `PERSON`
 - **THEN** `Vries` is a token everywhere in that document
+
+#### Scenario: A full name protects the lone surname
+
+- **WHEN** `Sanne Elst` is detected as `PERSON` and `Elst` elsewhere in the
+  document as `LOCATION`
+- **THEN** `Elst` is a token everywhere in that document
+
+#### Scenario: A deny rule wins
+
+- **WHEN** a deny rule adds a `LOCATION` detection for a listed place
+- **THEN** it is a token
 
 #### Scenario: The place of a home address stays masked
 

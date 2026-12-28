@@ -1,31 +1,20 @@
 # SPDX-License-Identifier: MIT
 """Build `lists/public-names.json`: the gazetteer of public names
-(change public-names-are-not-pii).
+(change public-names-are-not-pii; Mark, 2026-12-28: "namen provincies, steden en
+overheden zijn nooit PII, het zijn geen personen").
 
-Mark, 2026-12-28: "namen provincies, steden en overheden zijn nooit PII, het
-zijn geen personen." This script turns open datasets into the list the
-de-identification step reads, and records where every part came from:
-
-- **Places**: CBS StatLine table 86312NED, *Woonplaatsen in Nederland 2026*
-  (CC BY 4.0): every woonplaats with its gemeente and provincie. Gives the
-  2,502 woonplaatsen, 342 gemeenten and 12 provincies.
-- **Government bodies**: the Register van Overheidsorganisaties export
-  (`organisaties.overheid.nl/archive/exportOO.xml`, CC0): name and
-  abbreviation of every body of a government type (see `BODY_TYPES`). Only the
-  organisation's own name and abbreviation are read -- never the `functies`
-  block, which names people.
-- **Countries**: Wikidata, every current sovereign state (Q3624078) with its
-  Dutch label (CC0).
-- **Supplement**: a short hand-written list (`public_names_supplement.json`), each
-  entry with its reason, for names the datasets spell differently from how
-  documents do (`Den Haag`, `Friesland`, `Nederland`) and for constitutional
-  bodies that are no row in the register (`Gedeputeerde Staten`).
+Sources, each recorded in the output with URL and sha256:
+- CBS StatLine 86312NED, *Woonplaatsen in Nederland 2026* (CC BY 4.0):
+  woonplaatsen with their gemeente and provincie.
+- Register van Overheidsorganisaties export (CC0): name and abbreviation of
+  every body of a government type (`BODY_TYPES`); never the `functies` block,
+  which names people.
+- Wikidata (CC0): current sovereign states with their Dutch label.
+- `public_names_supplement.json`: names spelled otherwise in documents
+  (`Den Haag`) and bodies no register row holds, each with a reason.
 
     uv run python scripts/build_public_names.py DOWNLOAD_DIR [--fetch]
-
-`--fetch` downloads the three sources into DOWNLOAD_DIR first; without it the
-files already there are used. The sha256 of every source file goes into the
-output, so a reviewer can check that the list came from these bytes.
+Deterministic: the same source files give the same bytes.
 """
 from __future__ import annotations
 
@@ -36,7 +25,6 @@ import sys
 import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
-from datetime import datetime, timezone
 from pathlib import Path
 
 UA = "wordsworth-gazetteer/0.1 (+https://github.com/MWest2020/wordsworth)"
@@ -61,12 +49,8 @@ SOURCES = {
         "wikidata-sovereign-states-nl.json"),
 }
 
-# Register types that are government bodies. Left out on purpose:
-# "Organisatie met overheidsbemoeienis" (1,307 rows, among them B.V.s and other
-# private-law companies: a company can be someone's eenmanszaak),
-# "Overheidsstichting of -vereniging" (private-law foundations),
-# "Organisatieonderdeel" and "Landelijk dekkende samenwerkingen" (generic
-# plurals such as "Veiligheidsregio's").
+# Government types. Left out: "Organisatie met overheidsbemoeienis" (B.V.s: a
+# company can be an eenmanszaak), private-law foundations, units, plurals.
 BODY_TYPES = {
     "Ministerie", "Zelfstandig bestuursorgaan", "Agentschap", "Inspectie",
     "Adviescollege", "Externe commissie", "Interdepartementale commissie",
@@ -76,22 +60,17 @@ BODY_TYPES = {
     "Koepelorganisatie", "Politie", "Brandweer", "Caribisch openbaar lichaam",
     "Openbaar lichaam voor beroep en bedrijf",
 }
-# Abbreviations only of these types, and only of three characters or more: a
-# two-letter code ("GR", "AR", "DR") is a token of a hundred other things.
+# Abbreviations of three characters or more: "GR", "AR" mean a hundred things.
 ABBREVIATION_TYPES = BODY_TYPES - {"Gemeente", "Provincie", "Waterschap"}
 
-# Names the datasets spell differently from how documents do, and bodies that
-# are no row in the register: each with its reason. Add here, then rebuild.
 SUPPLEMENT_FILE = Path(__file__).resolve().parent / "public_names_supplement.json"
 
 
 def fetch(directory: Path) -> None:
     directory.mkdir(parents=True, exist_ok=True)
     for url, name in SOURCES.values():
-        accept = ("application/sparql-results+json" if "wikidata" in url
-                  else "*/*")
-        req = urllib.request.Request(url, headers={"User-Agent": UA,
-                                                   "Accept": accept})
+        accept = "application/sparql-results+json" if "wikidata" in url else "*/*"
+        req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": accept})
         with urllib.request.urlopen(req, timeout=300) as r:
             (directory / name).write_bytes(r.read())
 
@@ -100,14 +79,27 @@ def _clean(name: str | None) -> str:
     return " ".join((name or "").split())
 
 
-def places(directory: Path) -> tuple[set[str], set[str], set[str]]:
+# A woonplaats starting with a particle is often a surname (`De Waal`, `Ten
+# Boer`): left out unless a municipality (`De Bilt`) or in the supplement.
+PARTICLE_START = ("de ", "den ", "der ", "ter ", "ten ", "te ", "van ", "het ", "'t ")
+
+
+def _with_bare(names: set[str]) -> set[str]:
+    """`Bergen (NH.)` is also written `Bergen`."""
+    return names | {n.split(" (")[0] for n in names if " (" in n}
+
+
+def places(directory: Path) -> tuple[set[str], set[str], set[str], int]:
     rows = json.loads((directory / SOURCES["cbs_woonplaatsen"][1]).read_bytes())["value"]
     names = {d["Key"]: _clean(d["Title"]) for d in json.loads(
         (directory / SOURCES["cbs_woonplaatsnamen"][1]).read_bytes())["value"]}
-    woonplaatsen = {names[r["Woonplaatsen"]] for r in rows}
-    gemeenten = {_clean(r["Naam_2"]) for r in rows}
+    gemeenten = _with_bare({_clean(r["Naam_2"]) for r in rows})
     provincies = {_clean(r["Naam_4"]) for r in rows}
-    return woonplaatsen, gemeenten, provincies
+    alle = _with_bare({names[r["Woonplaatsen"]] for r in rows})
+    gemeente_keys = {g.casefold() for g in gemeenten}
+    weg = {w for w in alle if w.casefold().startswith(PARTICLE_START)
+           and w.casefold() not in gemeente_keys}
+    return alle - weg, gemeenten, provincies, len(weg)
 
 
 def bodies(directory: Path) -> set[str]:
@@ -136,14 +128,18 @@ def countries(directory: Path) -> set[str]:
 
 
 def build(directory: Path) -> dict:
-    woonplaatsen, gemeenten, provincies = places(directory)
+    woonplaatsen, gemeenten, provincies, left_out = places(directory)
     landen = countries(directory)
     organen = bodies(directory)
     supplement = json.loads(SUPPLEMENT_FILE.read_text(encoding="utf-8"))
+    aanvulling: set[str] = set()
     for entry in supplement:
         if not entry.get("reden", "").strip():
             raise ValueError(f"supplement entry {entry.get('name')!r} has no reden")
-        (organen if entry["kind"] == "body" else landen).add(entry["name"])
+        if entry.get("kind") not in ("place", "body"):
+            raise ValueError(f"supplement entry {entry.get('name')!r}: kind "
+                             "must be 'place' or 'body'")
+        (organen if entry["kind"] == "body" else aanvulling).add(entry["name"])
     provenance = []
     for key, (url, name) in SOURCES.items():
         raw = (directory / name).read_bytes()
@@ -162,7 +158,10 @@ def build(directory: Path) -> dict:
             "add to scripts/public_names_supplement.json (with a reason) and rebuild.",
         ],
         "_herkomst": {
-            "built_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            # No build time: the same sources give the same bytes, so the same
+            # lists_hash. A timestamp here would make every rebuild re-anonymise
+            # the whole corpus for nothing.
+            "sources_as_of": "2026-12-28",
             "licences": {"cbs": "CC BY 4.0 (Centraal Bureau voor de Statistiek)",
                          "roo": "CC0 (Register van Overheidsorganisaties)",
                          "wikidata": "CC0"},
@@ -170,13 +169,15 @@ def build(directory: Path) -> dict:
             "supplement": supplement,
             "counts": {"woonplaatsen": len(woonplaatsen), "gemeenten": len(gemeenten),
                        "provincies": len(provincies), "landen": len(landen),
-                       "organen": len(organen)},
+                       "organen": len(organen), "plaatsen_aanvulling": len(aanvulling),
+                       "woonplaatsen_left_out_particle": left_out},
         },
         "provincies": sorted(provincies),
         "gemeenten": sorted(gemeenten),
         "woonplaatsen": sorted(woonplaatsen),
         "landen": sorted(landen),
         "organen": sorted(organen),
+        "plaatsen_aanvulling": sorted(aanvulling),
     }
 
 

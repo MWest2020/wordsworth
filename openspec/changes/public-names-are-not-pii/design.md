@@ -36,19 +36,39 @@
   position, the value is masked everywhere in that document. That over-masks
   sometimes (a letter to `mevrouw Van Dongen` masks `Dongen` the village too);
   it never leaves a name readable because the same word is also a place.
-- **Name position**, on the text before the occurrence, on the same line:
-  a capitalised particle (`Van Dongen`, `De Vries`); a short particle (`de`,
-  `den`, `der`, `ter`, `ten`; these never stand before a bare place in prose);
-  `van …` after a capitalised word that is not a role or body word, an initial
-  or a title; a title or an initial directly (`mevrouw Hoorn`, `J. Hoorn`); or
-  a detected PERSON value directly before, with or without a particle
-  (`Sanne Elst`). Lower-case `van` after a lower-case word is prose
-  (`de burgemeester van Utrecht`) and does not count.
+- **Name position** (`public_names_guard.py`), on the text around an
+  occurrence: a capitalised or all-caps particle before it (`Van Dongen`,
+  `DE VRIES`); a short particle (`de`, `den`, `der`, `ter`, `ten`; these never
+  stand before a bare place in prose); a particle after a capitalised word that
+  is not a role or body word, after a title or after initials (`J.P. van
+  Dongen`, `Jan van 't Veen`, `Jansen-van Dongen`); a title or initials
+  directly (`mevrouw Hoorn`, `Th. Hoorn`); a hyphen (`Jansen-Hoorn`); surname
+  first (`Vries, H. de`); a line break may stand between particle and place. And
+  for the whole document: a value that is a word of any detected PERSON value
+  (`Elst` when `Sanne Elst` is a person) is part of a name wherever it stands.
+  Lower-case `van` after a lower-case word is prose (`de burgemeester van
+  Utrecht`) and does not count.
+- **Places that start with a particle** (`De Waal`, `Den Hoorn`, `Ten Boer`)
+  are often surnames: the build leaves the 67 such woonplaatsen out unless
+  they are a municipality (`De Bilt`, `Den Helder`) or in the supplement
+  (`Ter Apel`, `Den Haag`).
+- **One-word bodies** (`Stark`, `Hecht`, `IND`) are guarded like places, except
+  that a lower-case article before them is prose (`de IND`). An article is
+  dropped before a body only when the body has several words or is an
+  abbreviation (`het COA`); bare `Rijk` is no entry, `het Rijk` is.
 - **Home address**: directly after a postcode token (the deterministic pass
-  has run; a PO-box postcode stays readable, so it is no token) or after
-  `<street> <number>`.
+  has run; a PO-box postcode stays readable, so it is no token), after
+  `<street> <number>` (common street endings, house-number additions), or after
+  a detected address, across a line break.
 - **Roles**: a PERSON value that is exactly a role (burgemeester, wethouder,
-  minister, …), optionally `van`/`der`/`voor`, and a public name, is dropped.
+  minister, ...), a lower-case `van` or `voor`, and a public name, is dropped.
+  Without the preposition (`burgemeester Hoorn`) or with a capitalised particle
+  (`directeur Van Dongen`) it is a person and stays masked.
+- **A deny rule wins.** A detection a deny rule added is never dropped as
+  public: a reviewer who forces a name to be masked is obeyed.
+- **Deterministic build.** No build time in the file: the same sources give the
+  same bytes and so the same `lists_hash`; a rebuild that changes nothing does
+  not mark the corpus outdated.
 
 ## Re-anonymising the existing corpus
 
