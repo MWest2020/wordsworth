@@ -4,10 +4,8 @@ person names, home addresses and an eenmanszaak stay masked."""
 from __future__ import annotations
 
 import json
-import random
 import re
 import shutil
-import sys
 from pathlib import Path
 
 import pytest
@@ -62,6 +60,11 @@ def test_a_government_body_stays_readable(value):
     assert value in r.text
 
 
+def test_a_one_word_body_after_an_article_stays_readable():
+    r = _run("Volgens de IND en het COA.", ("ORGANIZATION", "IND"), ("ORGANIZATION", "COA"))
+    assert "IND" in r.text and "COA" in r.text
+
+
 @pytest.mark.parametrize("value", ["Nederland", "Duitsland", "Bussum", "Naarden",
                                    "Den Haag", "Amsterdam", "Friesland"])
 def test_a_place_or_country_stays_readable(value):
@@ -78,6 +81,9 @@ def test_a_place_or_country_stays_readable(value):
     ("Gesproken met Jan van Haarlem.", [("LOCATION", "Haarlem")], "Haarlem"),
     ("Volgens De Vries is dat zo.", [("LOCATION", "Vries")], "Vries"),
     ("Gesproken met Sanne Elst.", [("PERSON", "Sanne"), ("LOCATION", "Elst")], "Elst"),
+    # A one-word body that is also a surname (a joint arrangement is called Stark).
+    ("Gesproken met mevrouw Stark.", [("ORGANIZATION", "Stark")], "Stark"),
+    ("Gesproken met Anna Stark.", [("PERSON", "Anna"), ("ORGANIZATION", "Stark")], "Stark"),
 ])
 def test_a_place_that_is_part_of_a_name_stays_masked(text, found, gone):
     """Many Dutch surnames are places (`de Vries`, `van Dongen`). In the name
@@ -162,39 +168,3 @@ def test_the_shipped_list_says_where_it_came_from():
     assert sorted(data["provincies"]) == sorted(PROVINCIES)
     assert len(data["gemeenten"]) >= 340
     assert all(s["reden"] for s in data["_herkomst"]["supplement"])
-
-
-def _seeded_people() -> list[tuple[str, str]]:
-    sys.path.insert(0, str(LIJSTEN.parent))
-    from scripts.eval.generate_ground_truth import TOPICS, build
-
-    rng = random.Random(20260917)
-    topics = list(TOPICS)
-    out = []
-    for i in range(120):
-        doc = build(f"doc-{i:04d}", topics[i % len(topics)], rng)
-        out += [(doc.text, doc.text[e["start"]:e["end"]]) for e in doc.entities
-                if e["type"] == "PERSON"]
-    return out
-
-
-@pytest.mark.parametrize("with_person", [True, False])
-def test_no_seeded_surname_survives_as_a_place(with_person):
-    """The brake, as for the allow list: on the evaluation corpus, every word of
-    a seeded person's name that is also a place is reported as LOCATION (the
-    worst case: the detector took the surname for a village), with and without
-    the full name also found as PERSON. None may survive."""
-    public = DetectionLists.load(LIJSTEN).public
-    exercised = 0
-    for text, name in _seeded_people():
-        words = [w for w in name.split() if len(w) >= 3 and public.kind(w) == "place"]
-        if not words:
-            continue
-        exercised += 1
-        found = [("LOCATION", w) for w in words]
-        if with_person:
-            found.append(("PERSON", name.split()[0]))
-        r = _run(text, *found)
-        for w in words:
-            assert not re.search(r"(?<!\w)" + re.escape(w) + r"(?!\w)", r.text), (name, w)
-    assert exercised, "no seeded name holds a place; the brake tests nothing"

@@ -146,7 +146,7 @@ CBS 86312NED (woonplaatsen, gemeenten, provincies; CC BY 4.0), het Register
 van Overheidsorganisaties (CC0; alleen naam en afkorting, nooit `functies`) en
 Wikidata (landen; CC0), plus een korte aanvulling met een reden per regel. De
 URL en sha256 van elke bron staan in `_herkomst`. Niet met de hand bewerken:
-voeg toe aan `SUPPLEMENT` in het script en bouw opnieuw:
+voeg toe aan `scripts/public_names_supplement.json` (met reden) en bouw opnieuw:
 
 ```sh
 uv run python scripts/build_public_names.py /tmp/pn --fetch

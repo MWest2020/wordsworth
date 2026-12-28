@@ -14,7 +14,7 @@
   readable, in every document.
 - **Generated, not typed.** `scripts/build_public_names.py` reads three open
   datasets and writes the file with the sha256 of each source file it read. A
-  reviewer can rebuild it and compare. Edits go to the script's `SUPPLEMENT`,
+  reviewer can rebuild it and compare. Edits go to `scripts/public_names_supplement.json`,
   each with a reason.
 - **Whole-value match, two types only.** The value of a LOCATION or
   ORGANIZATION detection must, after collapsing whitespace, casefolding and

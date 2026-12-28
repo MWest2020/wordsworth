@@ -8,20 +8,9 @@ body from `lists/public-names.json` is dropped before replacement, so the name
 stays readable. Nothing else changes: PERSON, ADDRESS and every other type are
 never looked at, and a value that is only partly a public name stays masked.
 
-Three guards keep a person's data masked where a place name is part of it:
-
-- **Name position.** Many Dutch surnames are place names (`de Vries`, `van
-  Dongen`). A value that anywhere in the text stands where a surname stands --
-  after a particle that follows a name, an initial or a title; after a
-  capitalised particle; directly after a detected person -- is not dropped.
-  Replacement is by value, so it is then masked everywhere in that document:
-  the safe side.
-- **Home address.** A place directly after a household postcode (already a
-  token here; a PO box keeps its postcode readable) or after a street with a
-  house number is part of a person's address and is not dropped.
-- **Roles.** A PERSON detection that is only a role and a public name
-  (`de burgemeester van Utrecht`) is not a person's name and is dropped; a span
-  that also holds a name does not fullmatch and stays masked.
+Guards (design.md): a place that anywhere stands where a surname (`de Vries`,
+`Van Dongen`, `J. Hoorn`) or a home address stands is masked document-wide,
+replacement being by value; a bare role with a public name is no person's name.
 """
 from __future__ import annotations
 
@@ -108,12 +97,9 @@ class PublicNames:
 
     def _known(self, k: str) -> str | None:
         """'place', 'body' or None for a compare-form value."""
-        for v in (k, _ascii(k)):
-            if v in self.places:
-                return "place"
-            if v in self.bodies:
-                return "body"
-        return None
+        a = _ascii(k)
+        return ("place" if {k, a} & self.places else
+                "body" if {k, a} & self.bodies else None)
 
     def kind(self, value: str) -> str | None:
         """'place' or 'body' when the WHOLE value is a public name, else None.
@@ -150,8 +136,12 @@ class PublicNames:
             if t in TYPES and value:
                 if value not in verdict:
                     kind = self.kind(value)
-                    verdict[value] = kind == "body" or (
-                        kind == "place" and not personal_somewhere(text, value, persons))
+                    # A one-word body can be a surname too (`Stark`, `Hecht`):
+                    # guarded like a place, but `de IND` is ordinary prose.
+                    one_word = kind == "body" and bool(_WORD.fullmatch(value))
+                    verdict[value] = kind is not None and not (
+                        (kind == "place" or one_word) and personal_somewhere(
+                            text, value, persons, prose_article=one_word))
                 public = verdict[value]
             else:
                 public = t == "PERSON" and bool(value) and self.is_role(value)
@@ -167,31 +157,41 @@ _INITIAL = r"(?<![\w.])[A-Z]\."
 _NAME_BEFORE_PARTICLE = re.compile(
     r"(?:(?<!\w)(?P<w>[A-ZÀ-Ý][\wà-ÿ'-]+)|(?<!\w)" + _TITLE + "|" + _INITIAL + r")"
     r"[ \t]+(?i:" + _PARTICLE + r")[ \t]+$")
+# For a one-word body only `van ...` marks a name: `Volgens de IND` is prose.
+_NAME_BEFORE_VAN = re.compile(_NAME_BEFORE_PARTICLE.pattern.replace(
+    _PARTICLE, r"(?:van der|van den|van de|van)"))
+# A one-word body shaped like a surname (`Stark`); not an abbreviation (`IND`).
+_WORD = re.compile(r"[A-ZÀ-Ý][a-zà-ÿ]+")
 _TITLE_OR_INITIAL = re.compile(r"(?:(?<!\w)" + _TITLE + "|" + _INITIAL + r")[ \t]+$")
 # A capitalised particle (`Van Dongen`, `De Vries`) is how Dutch writes a surname
 # without a first name; a short particle (`de`, `ter`) never stands before a bare
 # place name in prose. `van` in lower case does (`de burgemeester van Utrecht`).
-_SURNAME_PARTICLE = re.compile(
-    r"(?<!\w)(?:Van der|Van den|Van de|Van|De|Den|Der|Ter|Ten|de|den|der|ter|ten)"
-    r"[ \t]+$")
+_CAPS = r"Van der|Van den|Van de|Van|De|Den|Der|Ter|Ten"
+_SURNAME_PARTICLE = re.compile(r"(?<!\w)(?:" + _CAPS + r"|de|den|der|ter|ten)[ \t]+$")
+_CAPITAL_PARTICLE = re.compile(r"(?<!\w)(?:" + _CAPS + r")[ \t]+$")
 _HOUSEHOLD = re.compile(r"(?:\[POSTCODE:[0-9a-f]{8}\]|(?:straat|laan|weg|plein|kade"
                         r"|gracht|dijk|singel|dreef|steeg|boulevard)[ \t]+\d{1,4}"
                         r"[a-zA-Z]?)[ \t]*,?[ \t]*$")
 
 
-def personal_somewhere(text: str, value: str, persons=()) -> bool:
-    """Does `value` stand, anywhere in `text`, where a person's data stands?
-    One such occurrence is enough: replacement is by value, document-wide."""
+def personal_somewhere(text: str, value: str, persons=(), *,
+                       prose_article: bool = False) -> bool:
+    """Does `value` stand anywhere in `text` where a person's data stands? One
+    occurrence is enough (replacement is by value). `prose_article`: one-word
+    bodies, where `de IND` is prose."""
     pattern = re.compile(r"(?<!\w)" + re.escape(value) + r"(?!\w)")
-    return any(_personal_at(text, m.start(), persons) for m in pattern.finditer(text))
+    particle = _CAPITAL_PARTICLE if prose_article else _SURNAME_PARTICLE
+    named = _NAME_BEFORE_VAN if prose_article else _NAME_BEFORE_PARTICLE
+    return any(_personal_at(text, m.start(), persons, particle, named)
+               for m in pattern.finditer(text))
 
 
-def _personal_at(text: str, start: int, persons) -> bool:
+def _personal_at(text: str, start: int, persons, particle, named) -> bool:
     before = text[max(0, start - 80):start]
-    if (_HOUSEHOLD.search(before) or _SURNAME_PARTICLE.search(before)
+    if (_HOUSEHOLD.search(before) or particle.search(before)
             or _TITLE_OR_INITIAL.search(before)):
         return True
-    m = _NAME_BEFORE_PARTICLE.search(before)
+    m = named.search(before)
     if m and (m.group("w") is None or m.group("w").casefold() not in _NOT_A_NAME):
         return True
     return any(re.search(re.escape(p) + r"(?:[ \t]+(?i:" + _PARTICLE + r"))?[ \t]*$",
