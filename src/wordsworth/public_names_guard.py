@@ -161,11 +161,23 @@ def _safe(text: str, start: int, end: int, is_place, depth: int = 0) -> bool:
 def _column(text: str, line_start: int, is_place, need: int) -> bool:
     """`need` of the four nearest non-empty lines also start with a town or
     region: a column or table of places, not a signature."""
-    lines = text.split("\n")
-    i = text.count("\n", 0, line_start)
+    near: list[str] = []
+    end = line_start - 1                     # walk up: the two lines above
+    while end > 0 and len(near) < 2:
+        begin = text.rfind("\n", 0, end) + 1
+        if text[begin:end].strip():
+            near.append(text[begin:end])
+        end = begin - 1
+    begin = text.find("\n", line_start)      # walk down: the two lines below
+    below = 0
+    while begin >= 0 and below < 2:
+        stop = text.find("\n", begin + 1)
+        ln = text[begin + 1:len(text) if stop < 0 else stop]
+        if ln.strip():
+            near.append(ln)
+            below += 1
+        begin = stop
 
     def first(ln: str) -> str:
         return re.split(r"[ \t]+[\d.,%]", ln.strip(), maxsplit=1)[0].strip()
-    near = ([ln for ln in reversed(lines[:i]) if ln.strip()][:2]
-            + [ln for ln in lines[i + 1:] if ln.strip()][:2])
     return sum(1 for ln in near if first(ln) and is_place(first(ln))) >= need
