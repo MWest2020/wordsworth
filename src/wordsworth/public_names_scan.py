@@ -10,27 +10,24 @@ import re
 
 
 def inner(values) -> set[str]:
-    """The values that stand, as whole words, inside a longer value: an index
-    of every shorter run of words, not a comparison of every pair."""
-    runs = set()
-    for o in values:
-        w = o.split()
-        runs |= {" ".join(w[i:j]) for i in range(len(w)) for j in range(i + 1, len(w) + 1)
-                 if j - i < len(w)}
-    return {v for v in values if v in runs}
+    """The values that stand inside a longer value (`Sittard` in
+    `Sittard-Geleen`, `Kerkstraat 12` in `Kerkstraat 12, Utrecht`): counted in
+    one string of all values, not compared pair by pair."""
+    vs = sorted(set(values))
+    joined = "\x00" + "\x00".join(vs) + "\x00"
+    return {v for v in vs if joined.count(v) > joined.count("\x00" + v + "\x00")}
 
 
 def addresses_pattern(text: str, values):
     """Spans of the address values: one pass for all, and a pass of its own for
     a value inside a longer one (so it is not lost): (starts, ends, running max
     of ends), or None."""
-    vs = sorted({v for v in values if v}, key=len, reverse=True)
+    vs = sorted({v.strip(" \t\n,;:.") for v in values} - {""}, key=len, reverse=True)
     if not vs:
         return None
-    word = r"(?<!\w)(?:{})(?!\w)"
-    spans = {m.span() for m in re.finditer(word.format("|".join(map(re.escape, vs))), text)}
+    spans = {m.span() for m in re.finditer("|".join(map(re.escape, vs)), text)}
     for v in inner(vs):
-        spans |= {m.span() for m in re.finditer(word.format(re.escape(v)), text)}
+        spans |= {m.span() for m in re.finditer(re.escape(v), text)}
     spans = sorted(spans)
     run, best = [], -1
     for _, e in spans:

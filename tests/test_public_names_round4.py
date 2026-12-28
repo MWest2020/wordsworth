@@ -80,3 +80,14 @@ def test_the_guard_is_linear_on_a_long_document():
     t0 = time.monotonic()
     lists.apply_detailed(text, ents)
     assert time.monotonic() - t0 < 60
+
+
+@pytest.mark.parametrize("text, found, word", [
+    ("Kerkstraat 12, 6131 AA Sittard-Geleen. Opvang in Sittard.",
+     [("LOCATION", "Sittard-Geleen"), ("LOCATION", "Sittard")], "Sittard"),
+    ("Bewoner van Kerkstraat 12a, Utrecht.", [("ADDRESS", "Kerkstraat 12"), ("LOCATION", "Utrecht")],
+     "Utrecht"),
+])
+def test_round_eight_stays_masked(text, found, word):
+    r = _run(text, *found)
+    assert not re.search(r"(?<![\w-])" + re.escape(word) + r"(?![\w-])", r.text), r.text
