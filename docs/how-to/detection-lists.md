@@ -120,6 +120,44 @@ naam herstel je zoals hierboven, met de hand. Dit bewijst dat de regel wordt
 geoefend en dat er geen `Ton`-achtige entry verscheept is, niet dat de
 gazetteer compleet is.
 
+## Plaatsen en overheden: `public-names.json`
+
+Mark, 2026-12-28: "namen provincies, steden en overheden zijn nooit PII, het
+zijn geen personen." Een detectie van type `LOCATION` of `ORGANIZATION` waarvan
+de **hele** waarde een provincie, gemeente, woonplaats, land of overheidsorgaan
+is (of `gemeente X`, `provincie X`, `college van B&W van X`, ...), wordt niet
+gepseudonimiseerd (`wordsworth/public_names.py`, change
+`public-names-are-not-pii`). Andere types nooit, en een bedrijf nooit: een
+eenmanszaak is een natuurlijk persoon.
+
+Drie gevallen blijven gemaskeerd, voor het hele document (vervangen gaat op
+waarde):
+
+- **Een achternaam die een plaats is** (`de Vries`, `Van Dongen`, `J. Hoorn`):
+  na een partikel achter een naam, initiaal of aanhef; na een hoofdletter-
+  partikel of `de`/`ter`/`ten`; direct na een gedetecteerde persoon.
+- **De plaats van een woonadres**: direct na een postcode-token of na
+  `<straat> <nummer>`. Een postbus is geen woonadres en houdt zijn plaats.
+- Een **rol** met een plaats (`de burgemeester van Utrecht`) is geen naam en
+  blijft leesbaar; staat er een naam in, dan wordt die gemaskeerd.
+
+**Waar de lijst vandaan komt.** `scripts/build_public_names.py` bouwt hem uit
+CBS 86312NED (woonplaatsen, gemeenten, provincies; CC BY 4.0), het Register
+van Overheidsorganisaties (CC0; alleen naam en afkorting, nooit `functies`) en
+Wikidata (landen; CC0), plus een korte aanvulling met een reden per regel. De
+URL en sha256 van elke bron staan in `_herkomst`. Niet met de hand bewerken:
+voeg toe aan `SUPPLEMENT` in het script en bouw opnieuw:
+
+```sh
+uv run python scripts/build_public_names.py /tmp/pn --fetch
+```
+
+**De lijst zit in `lists_hash`.** Anders dan `voornamen.json`: een wijziging
+hier verandert wat er in elk document leesbaar is. Na een deploy is dus elk
+document achterstallig (`only_outdated` vindt ze) en antwoordt `redacted.pdf`
+409 `stale` tot het document opnieuw is verwerkt. Deploy en herverwerk daarom
+'s nachts, kort na elkaar.
+
 ## Waar de lijsten leven
 
 In de repo (`lists/`), mee in het image, **niet** in een ConfigMap. De

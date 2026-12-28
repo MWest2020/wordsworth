@@ -29,6 +29,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from .openanonymiser_driver import Entity
+from .public_names import PublicNames
 
 LIST_LAYER = "list"
 
@@ -65,7 +66,12 @@ def _patronen(path: Path, type_: str, regels) -> list[re.Pattern[str]]:
 class DetectionLists:
     allow: dict[str, list[re.Pattern[str]]] = field(default_factory=dict)
     deny: dict[str, list[re.Pattern[str]]] = field(default_factory=dict)
-    hash: str | None = None  # sha256 over both files; None = no lists configured
+    hash: str | None = None  # sha256 over the files; None = no lists configured
+    # public-names-are-not-pii: places and government bodies, from
+    # `public-names.json` in the same directory, inside the same hash: a change
+    # to what is public changes what every document holds, so `only_outdated`
+    # and the redacted-PDF staleness check must see it.
+    public: PublicNames = field(default_factory=PublicNames)
 
     @classmethod
     def load(cls, directory: str | Path | None) -> "DetectionLists":
@@ -89,10 +95,21 @@ class DetectionLists:
             parsed[name] = {str(t).upper(): _patronen(path, t, pats)
                             for t, pats in data.items()
                             if not str(t).startswith("_")}
-        return cls(parsed["allow"], parsed["deny"], digest.hexdigest())
+        public = PublicNames.load(base)
+        if public:
+            digest.update(b"public-names\0" + public.raw + b"\0")
+        return cls(parsed["allow"], parsed["deny"], digest.hexdigest(), public)
 
     def apply(self, text: str, detections: list[Entity]
               ) -> tuple[list[Entity], dict[str, int]]:
+        """`apply_detailed` with allow and public-name drops counted together."""
+        kept, suppressed, public = self.apply_detailed(text, detections)
+        for t, n in public.items():
+            suppressed[t] = suppressed.get(t, 0) + n
+        return kept, suppressed
+
+    def apply_detailed(self, text: str, detections: list[Entity]
+                       ) -> tuple[list[Entity], dict[str, int], dict[str, int]]:
         """(refined detections, suppressed count per type). Deny adds matches as
         ``list``-layer detections; allow then removes a same-type detection whose
         value fullmatches -- whichever layer found it. Pure.
@@ -101,7 +118,10 @@ class DetectionLists:
         Before, deny appended after the allow filter, so no exception could be
         written for a deny rule: a web-address rule would have taken the
         municipality's own site with it in every document. Allow still never
-        crosses types."""
+        crosses types.
+
+        Public names go last (public-names-are-not-pii), over what is left, and
+        are counted apart: (kept, suppressed by allow, dropped as public)."""
         candidates = list(detections)
         for t, pats in self.deny.items():
             for p in pats:
@@ -116,7 +136,8 @@ class DetectionLists:
                 suppressed[t] = suppressed.get(t, 0) + 1
                 continue
             kept.append(e)
-        return kept, suppressed
+        kept, public = self.public.filter(text, kept)
+        return kept, suppressed, public
 
     def allowed_spans(self, text: str, type_: str) -> list[tuple[int, int]]:
         """Spans of the deny matches of ``type_`` that an allow rule of the same

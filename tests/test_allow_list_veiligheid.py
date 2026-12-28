@@ -122,7 +122,10 @@ def test_the_rules_are_anchored_and_typed():
     from wordsworth.openanonymiser_driver import Entity
 
     blijft = [
-        Entity("LOCATION", "gemeente Bussum", 0, 15, "gliner", 0.9),
+        # Not a real municipality on purpose: since public-names-are-not-pii a
+        # real one (`gemeente Bussum`) is a public name and dropped, and this
+        # test is about the anchoring of `^gemeente$`, not about places.
+        Entity("LOCATION", "gemeente Lutjebroekerveen", 0, 25, "gliner", 0.9),
         Entity("PERSON", "Locatie", 0, 7, "gliner", 0.9),   # ander type
         Entity("PERSON", "Barbara", 0, 7, "gliner", 0.9),
         Entity("ORGANIZATION", "Jansen Advies", 0, 13, "gliner", 0.9),

@@ -71,7 +71,12 @@ spec:
               ids = [x.strip() for x in
                      os.environ.get("WORDSWORTH_REPROCESS_IDS", "").split(",")
                      if x.strip()]
-              lijf = json.dumps({"document_ids": ids} if ids else {}).encode()
+              # Alleen wat nog niet onder de huidige lijsten is verwerkt: een
+              # afgebroken run hervat zonder het afgeronde deel over te doen.
+              verzoek = {"document_ids": ids} if ids else {}
+              if os.environ.get("WORDSWORTH_REPROCESS_ONLY_OUTDATED") == "1":
+                  verzoek["only_outdated"] = True
+              lijf = json.dumps(verzoek).encode()
               print(f"reprocess: {len(ids) or 'alle INDEXED'} document(en)", flush=True)
               req = urllib.request.Request(basis.rstrip("/") + "/reprocess",
                                            data=lijf, headers=kop, method="POST")
