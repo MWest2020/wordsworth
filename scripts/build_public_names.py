@@ -21,6 +21,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import re
 import sys
 import urllib.parse
 import urllib.request
@@ -30,23 +31,17 @@ from pathlib import Path
 UA = "wordsworth-gazetteer/0.1 (+https://github.com/MWest2020/wordsworth)"
 OUT = Path(__file__).resolve().parent.parent / "lists" / "public-names.json"
 
-CBS_TABLE = "86312NED"
-CBS_BASE = f"https://opendata.cbs.nl/ODataApi/odata/{CBS_TABLE}"
-ROO_URL = "https://organisaties.overheid.nl/archive/exportOO.xml"
+CBS_BASE = "https://opendata.cbs.nl/ODataApi/odata/86312NED"
 ROO_NS = "{https://organisaties.overheid.nl/static/schema/oo/export/2.6.13}"
 WIKIDATA_QUERY = (
     'SELECT ?c ?nl WHERE { ?c wdt:P31 wd:Q3624078 . FILTER NOT EXISTS '
     '{ ?c wdt:P576 ?end } ?c rdfs:label ?nl FILTER(lang(?nl)="nl") }')
 SOURCES = {
-    "cbs_woonplaatsen": (f"{CBS_BASE}/TypedDataSet?$format=json",
-                         "cbs-86312NED-TypedDataSet.json"),
-    "cbs_woonplaatsnamen": (f"{CBS_BASE}/Woonplaatsen?$format=json",
-                            "cbs-86312NED-Woonplaatsen.json"),
-    "roo": (ROO_URL, "roo-exportOO.xml"),
-    "wikidata_landen": (
-        "https://query.wikidata.org/sparql?"
-        + urllib.parse.urlencode({"query": WIKIDATA_QUERY}),
-        "wikidata-sovereign-states-nl.json"),
+    "cbs_woonplaatsen": (f"{CBS_BASE}/TypedDataSet?$format=json", "cbs-86312NED-TypedDataSet.json"),
+    "cbs_woonplaatsnamen": (f"{CBS_BASE}/Woonplaatsen?$format=json", "cbs-86312NED-Woonplaatsen.json"),
+    "roo": ("https://organisaties.overheid.nl/archive/exportOO.xml", "roo-exportOO.xml"),
+    "wikidata_landen": ("https://query.wikidata.org/sparql?" + urllib.parse.urlencode(
+        {"query": WIKIDATA_QUERY}), "wikidata-sovereign-states-nl.json"),
 }
 
 # Government types. Left out: "Organisatie met overheidsbemoeienis" (B.V.s: a
@@ -74,7 +69,6 @@ def fetch(directory: Path) -> None:
         with urllib.request.urlopen(req, timeout=300) as r:
             (directory / name).write_bytes(r.read())
 
-
 def _clean(name: str | None) -> str:
     return " ".join((name or "").split())
 
@@ -98,6 +92,15 @@ def places(directory: Path) -> tuple[set[str], set[str], set[str], int]:
            and w.casefold() not in gemeente_keys}
     return alle - weg, gemeenten, provincies, len(weg)
 
+
+# One-word bodies shaped like a surname (`Stark`, `Hecht`) are left out.
+GOV_WORD = re.compile(r"(?i)dienst|raad|staat|kamer|fonds|inspectie|politie|defensie"
+                      r"|financi|overheid|bureau|archief|commissie|college|schap|autoriteit"
+                      r"|agentschap|bank|brandweer|kabinet|rijk|douane")
+
+
+def _not_a_surname(name: str) -> bool:
+    return " " in name or sum(c.isupper() for c in name) >= 2 or bool(GOV_WORD.search(name))
 
 def bodies(directory: Path) -> set[str]:
     root = ET.parse(directory / SOURCES["roo"][1]).getroot()
@@ -123,8 +126,7 @@ REGION_PREFIXES = ("Veiligheidsregio ", "Veiligheids- en Gezondheidsregio ", "GG
 
 
 def regions(organen: set[str]) -> set[str]:
-    """`Veiligheidsregio Twente` -> `Twente`: the region a body is named after
-    (the pilot's table lists the 25 safety regions by these names)."""
+    """`Veiligheidsregio Twente` -> `Twente` (the pilot's table lists these)."""
     out = {o[len(p):] for o in organen for p in REGION_PREFIXES if o.startswith(p)}
     return {r for r in out if len(r) > 3 and r[0].isupper() and " (" not in r
             and not r.casefold().startswith(PARTICLE_START) and "dienst" not in r}
@@ -146,6 +148,7 @@ def build(directory: Path) -> dict:
             raise ValueError(f"supplement entry {entry.get('name')!r}: needs a reden "
                              "and kind 'place' or 'body'")
         (organen if entry["kind"] == "body" else aanvulling).add(entry["name"])
+    organen = {o for o in organen if _not_a_surname(o)}
     raws = {key: (directory / name).read_bytes() for key, (_, name) in SOURCES.items()}
     provenance = [{"source": key, "url": url, "file": name, "bytes": len(raws[key]),
                    "sha256": hashlib.sha256(raws[key]).hexdigest()}
@@ -187,13 +190,11 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--fetch", action="store_true")
     ap.add_argument("--out", type=Path, default=OUT)
     args = ap.parse_args(argv)
-    if args.fetch:
-        fetch(args.download_dir)
+    _ = args.fetch and fetch(args.download_dir)
     data = build(args.download_dir)
     args.out.write_text(json.dumps(data, ensure_ascii=False, indent=1) + "\n", "utf-8")
     print(json.dumps(data["_herkomst"]["counts"]), file=sys.stderr)
     return 0
-
 
 if __name__ == "__main__":
     raise SystemExit(main())

@@ -31,7 +31,9 @@ TYPES = frozenset({"LOCATION", "LOCATIE", "ORGANIZATION", "ORGANISATIE"})
 PERSON_TYPES = frozenset({"PERSON", "PERSOON"})
 ADDRESS_TYPES = frozenset({"ADDRESS", "ADRES"})
 _PLACE_KEYS = ("provincies", "gemeenten", "woonplaatsen", "landen")
-_OPTIONAL_PLACE_KEYS = ("plaatsen_aanvulling", "regios")
+# Towns are often surnames too (whitelist tier); regions rarely (veto tier).
+_TOWN_KEYS = ("gemeenten", "woonplaatsen", "plaatsen_aanvulling")
+_REGION_KEYS = ("provincies", "landen", "regios")
 
 # A body word before a place names the body of that place (`gemeente Utrecht`).
 _PREFIXES = ("college van burgemeester en wethouders van", "college van b&w van",
@@ -50,7 +52,7 @@ _ROLES = ("burgemeester", "loco-burgemeester", "wethouder", "wethouders",
 # person) and never a capitalised particle (`directeur Van Dongen`).
 _ROLE_RE = re.compile(
     r"^(?:[Dd]e |[Hh]et )?(?i:" + "|".join(re.escape(r.replace("-", " ")) for r in _ROLES)
-    + r") (?:van|voor)(?: de| het)? (?P<rest>.+)$")
+    + r") (?:van|voor) (?P<rest>.+)$")
 _PARTICLE_START = re.compile(r"^(?i:de|den|der|ter|ten|te|van|het|'t)\s")
 _ABBREVIATION = re.compile(r"[A-Z][A-Z&+-]{1,7}")
 
@@ -73,7 +75,8 @@ def _ascii(v: str) -> str:
 
 @dataclass
 class PublicNames:
-    places: frozenset[str] = frozenset()
+    towns: frozenset[str] = frozenset()
+    regions: frozenset[str] = frozenset()
     bodies: frozenset[str] = frozenset()
     raw: bytes = b""
 
@@ -93,23 +96,22 @@ class PublicNames:
         for k in (*_PLACE_KEYS, "organen"):
             if not isinstance(data.get(k), list) or not data[k]:
                 raise ValueError(f"{path}: section {k!r} missing or empty")
-        places = {_key(x) for k in (*_PLACE_KEYS, *_OPTIONAL_PLACE_KEYS)
-                  for x in data.get(k, [])}
-        bodies = {_key(x) for x in data["organen"]}
-        return cls(frozenset(places | {_ascii(p) for p in places}),
-                   frozenset(bodies | {_ascii(b) for b in bodies}), raw)
+        def keys(sections) -> frozenset[str]:
+            ks = {_key(x) for k in sections for x in data.get(k, [])}
+            return frozenset(ks | {_ascii(x) for x in ks})
+        return cls(keys(_TOWN_KEYS), keys(_REGION_KEYS), keys(("organen",)), raw)
 
     def __bool__(self) -> bool:
-        return bool(self.places)
+        return bool(self.towns)
 
     def _known(self, k: str) -> str | None:
-        """'place', 'body' or None for a compare-form value."""
+        """'town', 'region', 'body' or None for a compare-form value."""
         a = _ascii(k)
-        return ("place" if {k, a} & self.places else
-                "body" if {k, a} & self.bodies else None)
+        return ("town" if {k, a} & self.towns else "region" if {k, a} & self.regions
+                else "body" if {k, a} & self.bodies else None)
 
     def kind(self, value: str) -> str | None:
-        """'place' or 'body' when the WHOLE value is a public name, else None.
+        """'town', 'region' or 'body' when the WHOLE value is a public name.
         A leading article is dropped only before a body of several words or an
         abbreviation (`de gemeente Utrecht`, `het COA`), never before a bare
         place or a one-word name: `de Vries` is a surname, `Vries` a village."""
@@ -134,18 +136,23 @@ class PublicNames:
             return False
         rest = m.group("rest")
         kind = self.kind(rest)
-        return kind == "body" or (kind == "place" and not _PARTICLE_START.match(rest))
+        return kind is not None and not _PARTICLE_START.match(rest)
 
     def filter(self, text: str, detections: list) -> tuple[list, dict[str, int]]:
         """(kept, dropped count per type). Pure: no value leaves this frame."""
         if not self:
             return list(detections), {}
-        roles = {e.text.strip() for e in detections
-                 if e.entity_type.upper() in PERSON_TYPES and e.text
-                 and e.layer != "list" and self.is_role(e.text.strip())}
-        persons = {e.text.strip() for e in detections
-                   if e.entity_type.upper() in PERSON_TYPES and e.text
-                   and e.text.strip() and e.text.strip() not in roles}
+        denied = {e.text.strip() for e in detections if e.layer == "list" and e.text}
+        names = {e.text.strip() for e in detections
+                 if e.entity_type.upper() in PERSON_TYPES and e.text and e.text.strip()}
+        roles = {v for v in names if v not in denied and self.is_role(v)}
+        persons = names - roles
+        # A role whose place is a word of a detected name is that person.
+        roles = {v for v in roles if not any(
+            re.search(r"(?<!\w)" + re.escape(_ROLE_RE.match(" ".join(
+                v.replace("-", " ").split())).group("rest").split()[-1]) + r"(?!\w)", p)
+            for p in persons)}
+        persons = names - roles
         addresses = {e.text.strip() for e in detections if e.text and (
             e.entity_type.upper() in ADDRESS_TYPES or e.layer == "list")}
         verdict: dict[str, bool] = {}
@@ -153,17 +160,17 @@ class PublicNames:
         for e in detections:
             t = e.entity_type.upper()
             value = (e.text or "").strip()
-            if e.layer == "list" or not value:
+            if e.layer == "list" or not value or value in denied:
                 public = False                 # a deny rule always wins
             elif t in PERSON_TYPES:
                 public = value in roles
             elif t in TYPES:
                 if value not in verdict:
                     kind = self.kind(value)
-                    one_word = kind == "body" and " " not in _ARTICLE.sub("", _key(value))
-                    verdict[value] = kind is not None and not (
-                        (kind == "place" or one_word) and personal_somewhere(
-                            text, value, persons, addresses, body=one_word))
+                    several = kind == "body" and " " in _ARTICLE.sub("", _key(value))
+                    verdict[value] = kind is not None and (several or not personal_somewhere(
+                        text, value, persons, addresses, tier=kind,
+                        is_public=lambda s: self.kind(s) is not None))
                 public = verdict[value]
             else:
                 public = False

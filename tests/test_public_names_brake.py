@@ -36,7 +36,7 @@ def test_no_seeded_surname_survives_as_a_place(with_person):
     public = DetectionLists.load(LIJSTEN).public
     exercised = 0
     for text, name in _seeded_people():
-        words = [w for w in name.split() if len(w) >= 3 and public.kind(w) == "place"]
+        words = [w for w in name.split() if len(w) >= 3 and public.kind(w) in ("town", "region")]
         if not words:
             continue
         exercised += 1

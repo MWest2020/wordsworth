@@ -130,8 +130,19 @@ gepseudonimiseerd (`wordsworth/public_names.py`, change
 `public-names-are-not-pii`). Andere types nooit, en een bedrijf nooit: een
 eenmanszaak is een natuurlijk persoon.
 
-Drie gevallen blijven gemaskeerd, voor het hele document (vervangen gaat op
-waarde):
+**Woonplaatsen en gemeenten** zijn vaak ook achternamen (`Hoorn`, `Dongen`,
+`Vries`). Die blijven alleen leesbaar als élk voorkomen in het document in een
+context staat waarvan bekend is dat het over een plaats gaat: na `in`, `te`,
+`naar`, `gemeente`, `provincie`; na `van` achter een kleine-letterwoord (`de
+burgemeester van Utrecht`); als tabelregel (`Huizen 120`), datumregel
+(`Bussum, 12 mei`), kolom naast getallen of andere plaatsen; na een
+postbus-postcode; in een opsomming van plaatsen. Elke andere context (`Hoorn
+vraagt ...`, een ondertekening) houdt de waarde gemaskeerd. Provincies, landen
+en regio's zijn zelden een achternaam en blijven leesbaar tenzij ze op de plek
+van een achternaam staan.
+
+Daarnaast blijven deze gevallen gemaskeerd, voor het hele document (vervangen
+gaat op waarde):
 
 - **Een achternaam die een plaats is** (`de Vries`, `Van Dongen`, `J.P. Hoorn`,
   `DE VRIES`, `Jansen-Hoorn`, `Vries, H. de`): na een partikel achter een naam,

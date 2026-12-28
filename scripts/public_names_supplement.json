@@ -188,5 +188,20 @@
   "kind": "place",
   "name": "Gelderland-Midden",
   "reden": "Safety region; the register names the body 'Veiligheids- en Gezondheidsregio Gelderland-Midden'."
+ },
+ {
+  "kind": "body",
+  "name": "Belastingdienst",
+  "reden": "Central government service; the register lists it as an organisational unit of Financiën, a type the build leaves out."
+ },
+ {
+  "kind": "body",
+  "name": "Dienst Toeslagen",
+  "reden": "Central government service; the register lists it as an organisational unit of Financiën, a type the build leaves out."
+ },
+ {
+  "kind": "body",
+  "name": "Douane",
+  "reden": "Central government service; the register lists it as an organisational unit of Financiën, a type the build leaves out."
  }
 ]

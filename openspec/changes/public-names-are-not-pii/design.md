@@ -36,26 +36,36 @@
   position, the value is masked everywhere in that document. That over-masks
   sometimes (a letter to `mevrouw Van Dongen` masks `Dongen` the village too);
   it never leaves a name readable because the same word is also a place.
-- **Name position** (`public_names_guard.py`), on the text around an
-  occurrence: a capitalised or all-caps particle before it (`Van Dongen`,
-  `DE VRIES`); a short particle (`de`, `den`, `der`, `ter`, `ten`; these never
-  stand before a bare place in prose); a particle after a capitalised word that
-  is not a role or body word, after a title or after initials (`J.P. van
-  Dongen`, `Jan van 't Veen`, `Jansen-van Dongen`); a title or initials
-  directly (`mevrouw Hoorn`, `Th. Hoorn`); a hyphen (`Jansen-Hoorn`); surname
-  first (`Vries, H. de`); a line break may stand between particle and place. And
-  for the whole document: a value that is a word of any detected PERSON value
-  (`Elst` when `Sanne Elst` is a person) is part of a name wherever it stands.
-  Lower-case `van` after a lower-case word is prose (`de burgemeester van
-  Utrecht`) and does not count.
+- **Two tiers** (`public_names_guard.py`), after two review rounds showed that
+  a list of surname shapes is never complete:
+  - **Towns** (woonplaatsen, municipalities): many are surnames (`Hoorn`,
+    `Dongen`, `Vries`). A town is readable only when **every** occurrence in
+    the document stands in a context known to be about a place: after `in`,
+    `te`, `naar`, `uit`, `tussen`, `gemeente`, `provincie`, `regio`, ...; after
+    lower-case `van` that follows a lower-case word or a heading noun (`de
+    burgemeester van Utrecht`, `Aandeel van Groningen`); a table row (`Huizen
+    120`), a dateline (`Bussum, 12 mei`), a column where the neighbouring line
+    is a number or a public name; after a readable (PO-box) postcode; in a list
+    of public names (`Huizen, Laren en Blaricum`). Anything else -- a sentence
+    that starts with it (`Hoorn vraagt ...`), a name before it, a signature --
+    keeps it masked. An unknown context errs towards protection.
+  - **Regions** (provinces, countries, the regions bodies are named after) and
+    **one-word bodies**: rarely a surname. Readable unless an occurrence stands
+    where a surname does: after a capitalised or all-caps particle, a short
+    particle, a particle after a name, or a hyphen.
+  - **Vetoes for both**: a word of any detected PERSON value (`Elst` when
+    `Sanne Elst` is a person) masks the value everywhere; so does a title or
+    initials before it (`mevr. te Beek`, `J.P. Hoorn`), surname first after it
+    (`Vries, H. de`), a hyphenated name, or a home address before it.
 - **Places that start with a particle** (`De Waal`, `Den Hoorn`, `Ten Boer`)
   are often surnames: the build leaves the 67 such woonplaatsen out unless
   they are a municipality (`De Bilt`, `Den Helder`) or in the supplement
-  (`Ter Apel`, `Den Haag`).
-- **One-word bodies** (`Stark`, `Hecht`, `IND`) are guarded like places, except
-  that a lower-case article before them is prose (`de IND`). An article is
-  dropped before a body only when the body has several words or is an
-  abbreviation (`het COA`); bare `Rijk` is no entry, `het Rijk` is.
+  (`Ter Apel`, `Den Haag`), and those are towns, so whitelisted.
+- **One-word bodies shaped like a surname** (`Stark`, `Hecht`, `Blink`, joint
+  arrangements in the register) are left out by the build; kept are
+  abbreviations (`IND`, `COA`, `ZonMw`) and government words (`Politie`,
+  `Belastingdienst`). An article is dropped before a body only when the body
+  has several words or is an abbreviation (`het COA`).
 - **Home address**: directly after a postcode token (the deterministic pass
   has run; a PO-box postcode stays readable, so it is no token), after
   `<street> <number>` (common street endings, house-number additions), or after
