@@ -163,7 +163,7 @@ class PublicNames:
         def rest(v: str) -> str:   # the place of a role: guarded like any place
             return _ROLE_RE.match(" ".join(v.replace("-", " ").split())).group("rest").strip(" .,;:()\"")
         roles = {v for v in names if v.casefold() not in denied and self.is_role(v)}
-        guarded = {rest(v) for v in roles}            # one pass for all of them
+        guarded = {rest(v) for v in roles if self.kind(rest(v)) != "body"}  # one pass
         for e in detections:
             k = self.kind(e.text or "") if e.entity_type.upper() in TYPES else None
             if k in ("town", "region") or (k == "body" and " " not in _key(e.text)):

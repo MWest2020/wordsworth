@@ -9,13 +9,29 @@ import bisect
 import re
 
 
+def inner(values) -> set[str]:
+    """The values that stand, as whole words, inside a longer value: an index
+    of every shorter run of words, not a comparison of every pair."""
+    runs = set()
+    for o in values:
+        w = o.split()
+        runs |= {" ".join(w[i:j]) for i in range(len(w)) for j in range(i + 1, len(w) + 1)
+                 if j - i < len(w)}
+    return {v for v in values if v in runs}
+
+
 def addresses_pattern(text: str, values):
-    """Spans of the address values, each value on its own (a shorter address
-    inside a longer one is kept): (starts, ends, running max of ends)."""
-    spans = sorted({sp for v in {v for v in values if v}
-                    for sp in (m.span() for m in re.finditer(re.escape(v), text))})
-    if not spans:
+    """Spans of the address values: one pass for all, and a pass of its own for
+    a value inside a longer one (so it is not lost): (starts, ends, running max
+    of ends), or None."""
+    vs = sorted({v for v in values if v}, key=len, reverse=True)
+    if not vs:
         return None
+    word = r"(?<!\w)(?:{})(?!\w)"
+    spans = {m.span() for m in re.finditer(word.format("|".join(map(re.escape, vs))), text)}
+    for v in inner(vs):
+        spans |= {m.span() for m in re.finditer(word.format(re.escape(v)), text)}
+    spans = sorted(spans)
     run, best = [], -1
     for _, e in spans:
         best = max(best, e)
@@ -48,9 +64,9 @@ def occurrences(text: str, values) -> dict[str, list[re.Match]]:
     alt = re.compile(r"(?<!\w)(?:" + "|".join(map(re.escape, cores)) + r")(?!\w)", re.IGNORECASE)
     for m in alt.finditer(text):
         out.setdefault(m.group(0).casefold(), []).append(m)
-    folded = {c.casefold() for c in cores}
+    nested = {c.casefold() for c in inner([c.casefold() for c in cores])}
     for c in cores:
-        if any(c.casefold() in o and c.casefold() != o for o in folded):
+        if c.casefold() in nested:
             out[c.casefold()] = list(re.finditer(r"(?<!\w)" + re.escape(c) + r"(?!\w)",
                                                  text, re.IGNORECASE))
     return out
