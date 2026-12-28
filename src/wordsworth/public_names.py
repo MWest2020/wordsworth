@@ -31,7 +31,7 @@ TYPES = frozenset({"LOCATION", "LOCATIE", "ORGANIZATION", "ORGANISATIE"})
 PERSON_TYPES = frozenset({"PERSON", "PERSOON"})
 ADDRESS_TYPES = frozenset({"ADDRESS", "ADRES"})
 _PLACE_KEYS = ("provincies", "gemeenten", "woonplaatsen", "landen")
-_OPTIONAL_PLACE_KEYS = ("plaatsen_aanvulling",)
+_OPTIONAL_PLACE_KEYS = ("plaatsen_aanvulling", "regios")
 
 # A body word before a place names the body of that place (`gemeente Utrecht`).
 _PREFIXES = ("college van burgemeester en wethouders van", "college van b&w van",

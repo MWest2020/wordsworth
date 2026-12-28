@@ -178,5 +178,15 @@
   "kind": "place",
   "name": "Ter Apel",
   "reden": "Village (asylum registration centre), frequent in asylum documents; CBS woonplaatsen that start with a particle are left out by the build because many are surnames (De Waal, Ten Boer), this one is added by name."
+ },
+ {
+  "kind": "place",
+  "name": "Limburg-Noord",
+  "reden": "Safety region (Veiligheidsregio Limburg-Noord); the register lists it only inside a longer name."
+ },
+ {
+  "kind": "place",
+  "name": "Gelderland-Midden",
+  "reden": "Safety region; the register names the body 'Veiligheids- en Gezondheidsregio Gelderland-Midden'."
  }
 ]

@@ -51,6 +51,23 @@ def test_the_pilot_table_keeps_its_province_names():
     assert r.detections["public_name"]["LOCATION"]["count"] == len(PROVINCIES)
 
 
+REGIOS = ["Groningen", "Fryslân", "Drenthe", "IJsselland", "Twente",
+          "Noord- en Oost-Gelderland", "Gelderland-Midden", "Gelderland-Zuid", "Utrecht",
+          "Noord-Holland-Noord", "Zaanstreek-Waterland", "Kennemerland",
+          "Amsterdam-Amstelland", "Gooi en Vechtstreek", "Haaglanden", "Hollands Midden",
+          "Rotterdam-Rijnmond", "Zuid-Holland-Zuid", "Zeeland", "Midden- en West-Brabant",
+          "Brabant-Noord", "Brabant-Zuidoost", "Limburg-Noord", "Zuid-Limburg", "Flevoland"]
+
+
+def test_the_pilot_tables_safety_regions_stay_readable():
+    """The table in the pilot's expected document lists the 25 safety regions,
+    one per line, with 2.000 places each."""
+    text = "97.000 plekken verdeeld conform verdeelsleutel\n" + "\n".join(REGIOS) + \
+        "\n" + "\n".join("2.000" for _ in REGIOS)
+    r = _run(text, *[("LOCATION", v) for v in REGIOS])
+    assert "[LOCATION:" not in r.text, r.text
+
+
 @pytest.mark.parametrize("value", [
     "Ministerie van Asiel en Migratie", "COA", "gemeente Gooise Meren",
     "Gemeente Huizen", "provincie Noord-Holland", "Gedeputeerde Staten",

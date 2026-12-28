@@ -52,8 +52,9 @@ A role with a place is not a name: `de burgemeester van Utrecht` keeps
 ## What changes
 
 - `lists/public-names.json` (new, ~100 kB): Dutch provinces (12), municipalities
-  (342), woonplaatsen (2,361), countries (197 plus a supplement) and government
-  bodies (1,699),
+  (342), woonplaatsen (2,361), countries (197 plus a supplement), government
+  bodies (1,699) and the 44 regions bodies are named after (`Veiligheidsregio
+  Twente` -> `Twente`; the pilot's table lists the 25 safety regions),
   built by `scripts/build_public_names.py` from open data, with the URL, sha256
   and licence of every source recorded in the file:
   CBS StatLine 86312NED *Woonplaatsen in Nederland 2026* (CC BY 4.0), the
