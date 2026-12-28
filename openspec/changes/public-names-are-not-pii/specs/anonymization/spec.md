@@ -49,15 +49,13 @@ eenmanszaak.
 
 ### Requirement: A place name that is part of a person's data stays masked
 
-A town (woonplaats or municipality) SHALL be left readable in a document only
-when every occurrence of the value stands in a context known to be about a
-place (after a locative word such as `in`, `te`, `gemeente`; after lower-case
+A place (woonplaats, municipality, province, country or region) SHALL be left
+readable in a document only when every occurrence of the value stands in a
+context known to be about a place (after a locative word such as `in`, `te`, `gemeente`; after lower-case
 `van` following a lower-case word or a heading noun; a table row, a dateline,
 a column next to numbers or public names; after a PO-box postcode; in a list of
-public names). A province, country, region or one-word body SHALL be left
-readable unless an occurrence stands in the position of a surname (after a
-capitalised or short particle, after a particle that follows a name, after a
-hyphen). For all of them the value SHALL stay pseudonymised when it is a word of
+public names). A one-word body SHALL be left readable unless an occurrence is
+hyphenated to a name; an abbreviation matches only as written. For all of them the value SHALL stay pseudonymised when it is a word of
 a detected person's name, or an occurrence stands after a title or initials,
 before a surname-first suffix (`, H. de`), in a hyphenated name, or as the
 place of a home address (after a household postcode, a street with a house
@@ -67,8 +65,8 @@ a public name unless it is a municipality or named in the supplement. A
 detection added by a deny rule SHALL never be dropped as public. Because
 replacement is by value, a value that stays masked is masked everywhere in that
 document. A PO-box address is an organisation's contact address and keeps its
-place readable. A `PERSON` detection that is only a role, a lower-case `van`
-or `voor` and a public name (`de burgemeester van Utrecht`) is not a person's
+place readable. A `PERSON` detection that is only a role a place has one of, a
+lower-case `van` or `voor` and a public name (`de burgemeester van Utrecht`) is not a person's
 name and SHALL NOT be pseudonymised, unless that place is a word of another
 detected person's name; a span that also holds a name SHALL be.
 

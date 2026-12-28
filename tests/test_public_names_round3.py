@@ -64,7 +64,7 @@ def test_an_occurrence_in_capitals_vetoes_the_value():
     ("De loco-burgemeester van Utrecht schrijft.",
      [("PERSON", "loco-burgemeester van Utrecht")], "Utrecht"),
     ("Provinciale Staten van Utrecht besloten.", [("LOCATION", "Utrecht")], "Utrecht"),
-    ("Groningen 120 MW\nFryslân 85 MW", [("LOCATION", "Fryslân")], "Fryslân"),
+    ("Groningen 120 MW\nFryslân 85 MW\nDrenthe 60 MW", [("LOCATION", "Fryslân")], "Fryslân"),
 ])
 def test_round_three_stays_readable(text, found, word):
     assert word in _run(text, *found).text

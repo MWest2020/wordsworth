@@ -1,0 +1,57 @@
+# SPDX-License-Identifier: MIT
+"""public-names-are-not-pii: the fourth review round of #660, and the cost of
+the guard on a long document."""
+from __future__ import annotations
+
+import re
+import time
+
+import pytest
+
+from test_public_names import _run
+from wordsworth.detection_lists import DetectionLists
+from wordsworth.openanonymiser_driver import Entity
+from test_public_names import LIJSTEN
+
+
+def _gone(word: str, text: str) -> bool:
+    return not re.search(r"(?<!\w)" + re.escape(word) + r"(?!\w)", text)
+
+
+@pytest.mark.parametrize("text, found, word", [
+    ("Met vriendelijke groet, Jan Limburg", [("PERSON", "Jan"), ("LOCATION", "Limburg")], "Limburg"),
+    ("Limburg, Jan (afdeling Vergunningen)", [("LOCATION", "Limburg")], "Limburg"),
+    ("DE HEER LIMBURG heeft bezwaar gemaakt.", [("LOCATION", "LIMBURG")], "LIMBURG"),
+    ("Erica van Limburg heeft dit ondertekend.", [("LOCATION", "Limburg")], "Limburg"),
+    ("Verzoeker, wonende te Apeldoorn aan de Kerkstraat 12, stelt dat.",
+     [("ADDRESS", "Kerkstraat 12"), ("LOCATION", "Apeldoorn")], "Apeldoorn"),
+    ("Betrokkene woont op Noordeinde 12 bis te Den Haag.", [("LOCATION", "Den Haag")], "Den Haag"),
+    ("Na overleg met te Winkel is besloten.", [("LOCATION", "Winkel")], "Winkel"),
+    ("Volgens wethouder te Winkel klopt dit niet.", [("LOCATION", "Winkel")], "Winkel"),
+    ("Akkoord, zie reactie wethouder van Dongen.", [("PERSON", "wethouder van Dongen")], "Dongen"),
+    ("Bakker 10\nBergen 12\nBuren 14\nJansen 16",
+     [("LOCATION", "Bergen"), ("LOCATION", "Buren")], "Bergen"),
+    ("Advies van Rob over het dossier.", [("ORGANIZATION", "Rob")], "Rob"),
+])
+def test_round_four_stays_masked(text, found, word):
+    assert _gone(word, _run(text, *found).text)
+
+
+def test_a_deny_rule_in_other_case_still_wins():
+    lists = DetectionLists.load(LIJSTEN)
+    ents = [Entity("LOCATION", "Limburg", 0, 7, "list", 1.0),
+            Entity("LOCATION", "LIMBURG", 20, 27, "gliner", 0.9)]
+    kept, _, public = lists.apply_detailed("Limburg tekende. ... LIMBURG", ents)
+    assert len(kept) == 2 and not public
+
+
+def test_the_guard_is_linear_on_a_long_document():
+    """Bounded slices and one address pattern: no quadratic work per hit."""
+    lists = DetectionLists.load(LIJSTEN)
+    text = (" " * 10000 + "Hoorn\n") + "het bureau is gevestigd te Utrecht en meer tekst " * 7000
+    text += "\n".join(("Utrecht 120", "Arnhem 340")[i % 2] for i in range(20000))
+    ents = [Entity("LOCATION", v, 0, 0, "gliner", 0.9) for v in ("Hoorn", "Utrecht", "Arnhem")]
+    ents += [Entity("ADDRESS", f"Kerkstraat {i}", 0, 0, "gliner", 0.9) for i in range(600)]
+    t0 = time.monotonic()
+    lists.apply_detailed(text, ents)
+    assert time.monotonic() - t0 < 20

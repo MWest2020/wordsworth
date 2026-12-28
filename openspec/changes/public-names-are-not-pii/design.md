@@ -52,11 +52,19 @@
     `naar`/`via`/`tussen` (they also stand before people), a sentence that
     starts with it (`Hoorn vraagt ...`), a name before it, a signature. An
     unknown context errs towards protection.
-  - **Regions** (provinces, countries, the regions bodies are named after) and
-    **one-word bodies**: rarely a surname. Readable unless an occurrence stands
-    where a surname does: after a capitalised or all-caps particle, a short
-    particle, a particle after a name, or a hyphen.
-  - **Vetoes for both**: a word of any detected PERSON value (`Elst` when
+  - **Regions** (provinces, countries, the regions bodies are named after)
+    are guarded the same way: `Limburg`, `Drenthe` and `Polen` are surnames
+    too (fourth review round). The pilot's table is a column of regions, which
+    the column rule accepts.
+  - **One-word bodies** (abbreviations as written, `IND` but not `Rob` for
+    `ROB`; long government words): readable unless hyphenated to a name.
+  - **Roles**: only roles a place has one of (`burgemeester`, `griffier`,
+    `gemeentesecretaris`, `dijkgraaf`, ...) with a place; `wethouder van
+    Dongen` stays a person (too often an informal `wethouder Van Dongen`).
+  - **Work is bounded**: every context check reads at most 120 characters
+    around an occurrence and the address values are one compiled pattern, so
+    the guard is linear in the document (tested on a 600 kB text).
+  - **Vetoes for all**: a word of any detected PERSON value (`Elst` when
     `Sanne Elst` is a person) masks the value everywhere; so does a title or
     initials before it (`mevr. te Beek`, `J.P. Hoorn`), surname first after it
     (`Vries, H. de`), a hyphenated name, or a home address before it.
