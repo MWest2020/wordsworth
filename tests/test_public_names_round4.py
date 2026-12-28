@@ -38,6 +38,13 @@ def _gone(word: str, text: str) -> bool:
      [("PERSON", "Jan"), ("LOCATION", "'t Veld")], "'t Veld"),
     ("Mevrouw Uit den Bosch heeft bezwaar gemaakt.", [("LOCATION", "den Bosch")], "den Bosch"),
     ("Piet uit den Bosch is aanwezig.", [("LOCATION", "den Bosch")], "den Bosch"),
+    # Round six: title-cased particles after a title, an address that holds the
+    # place, an address on the line above.
+    ("Gesproken met Dhr. Uit Den Bosch.", [("LOCATION", "Den Bosch")], "Den Bosch"),
+    ("Bewoner Kerkstraat 12 Utrecht schreef.",
+     [("ADDRESS", "Kerkstraat 12 Utrecht"), ("LOCATION", "Utrecht")], "Utrecht"),
+    ("Spui 12-1,\n          in Amsterdam", [("ADDRESS", "Spui 12-1"), ("LOCATION", "Amsterdam")],
+     "Amsterdam"),
 ])
 
 

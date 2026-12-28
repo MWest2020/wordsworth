@@ -8,8 +8,9 @@ unless hyphenated to a name. Vetoes: see `_vetoed`. Design: design.md.
 """
 from __future__ import annotations
 
-import bisect
 import re
+
+from .public_names_scan import near_address
 
 _Q = "['\u2018\u2019]"
 _H = "[-\u2010\u2011\u2013]"
@@ -88,42 +89,6 @@ def personal_somewhere(text: str, value: str, persons=(), addresses=None, *,
                for m in hits)
 
 
-def addresses_pattern(text: str, values):
-    """(sorted ends, sorted starts) of the address values, in one pass."""
-    vs = sorted({v for v in values if v}, key=len, reverse=True)
-    if not vs:
-        return None
-    spans = [m.span() for m in re.finditer("|".join(map(re.escape, vs)), text)]
-    return sorted(e for _, e in spans), sorted(b for b, _ in spans)
-
-
-def _near_address(text: str, m: re.Match, addresses) -> bool:
-    ends, starts = addresses
-    gap = r"[\s,()\-]*(?:(?i:te|in)\s+)?\Z"
-    i = bisect.bisect_right(ends, m.start()) - 1      # the last address before
-    if i >= 0 and m.start() - ends[i] <= 12 and re.match(gap, text[ends[i]:m.start()]):
-        return True
-    j = bisect.bisect_left(starts, m.end())           # the first address after
-    return j < len(starts) and starts[j] - m.end() <= 60
-
-
-def occurrences(text: str, values) -> dict[str, list[re.Match]]:
-    """Whole-word, case-insensitive occurrences per value (casefolded), in one
-    pass; a value inside a longer one (`Bergen`) gets a pass of its own."""
-    cores = sorted({v.strip(" .,;:()\"") for v in values} - {""}, key=len, reverse=True)
-    out: dict[str, list[re.Match]] = {c.casefold(): [] for c in cores}
-    if not cores:
-        return out
-    alt = re.compile(r"(?<!\w)(?:" + "|".join(map(re.escape, cores)) + r")(?!\w)", re.IGNORECASE)
-    for m in alt.finditer(text):
-        out.setdefault(m.group(0).casefold(), []).append(m)
-    for c in cores:
-        if any(c.casefold() in o.casefold() and c != o for o in cores):
-            out[c.casefold()] = list(re.finditer(r"(?<!\w)" + re.escape(c) + r"(?!\w)",
-                                                 text, re.IGNORECASE))
-    return out
-
-
 def _vetoed(text: str, m: re.Match, addresses, is_place) -> bool:
     """A home address, a title or initials before, surname first or a hyphen
     after, a split-particle surname (`In 't Veld`)."""
@@ -131,12 +96,14 @@ def _vetoed(text: str, m: re.Match, addresses, is_place) -> bool:
     h = _HOUSEHOLD.search(before)
     if h and not ("\n" in h.group(0) and is_place(h.group(0).split()[0])):
         return True
-    if addresses is not None and _near_address(text, m, addresses):
+    if addresses is not None and near_address(text, m, addresses):
         return True
     if (re.match(r"(?:" + _Q + r"t|de|den|der|het|ter|ten)\s", m.group(0))
             and re.search(r"(?<!\w)(?i:in|uit|op)\s+\Z", before)):
         return True
-    if re.search(r"\w[ \t]+(?:In|Uit|Op)[ \t]+\Z", before):     # `mevrouw In 't Veld`
+    if re.search(r"(?:\w|(?:(?<!\w)" + _TITLE + "|(?<![\\w.])" + _INITIALS + r"))[ \t]*"
+                 r"(?:In|Uit|Op|in|uit|op)[ \t]+\Z", before) and not re.search(
+                 r"(?<!\w)(?:in|uit|op)[ \t]+\Z", before):     # `Dhr. Uit Den Bosch`
         return True
     return bool(_TITLE_BEFORE.search(before) or _SURNAME_FIRST.match(after)
                 or re.match(_H + r"\w", after) or _ADDRESS_AFTER.match(after))

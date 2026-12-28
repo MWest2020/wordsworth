@@ -21,7 +21,8 @@ import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
 
-from .public_names_guard import addresses_pattern, occurrences, personal_somewhere
+from .public_names_guard import personal_somewhere
+from .public_names_scan import addresses_pattern, occurrences
 
 FILE = "public-names.json"
 LAYER = "public_name"
@@ -40,19 +41,16 @@ _PREFIXES = ("college van burgemeester en wethouders van", "college van b&w van"
              "gemeente", "provincie", "waterschap", "hoogheemraadschap",
              "veiligheidsregio", "regio", "stad", "rechtbank", "gerechtshof")
 _ARTICLE = re.compile(r"^(?:de|het|'t)\s+")
-# Roles that govern a place; the others only a body (`minister van ...`).
-# Roles a place has exactly one of (`de burgemeester van Utrecht`); a role a
-# place has several of (`wethouder van Dongen`) is too often an informal
-# `wethouder Van Dongen`, so only bodies take the others.
+# Roles a place has one of (`de burgemeester van Utrecht`); the others
+# (`wethouder van Dongen`, too often `wethouder Van Dongen`) only with a body.
 _PLACE_ROLES = ("burgemeester", "loco-burgemeester", "gemeentesecretaris", "griffier",
                 "commissaris van de koning", "commissaris van de koningin", "dijkgraaf",
                 "gouverneur")
 _ROLES = _PLACE_ROLES + ("minister", "staatssecretaris", "voorzitter", "directeur",
                          "secretaris", "ambassadeur", "consul", "ombudsman", "wethouder",
                          "wethouders", "gedeputeerde")
-# Matched on the value as written: the preposition must be there and in lower
-# case (`burgemeester van Utrecht`), never optional (`burgemeester Hoorn` is a
-# person) and never a capitalised particle (`directeur Van Dongen`).
+# As written: a lower-case `van`/`voor` is required (`burgemeester Hoorn` and
+# `directeur Van Dongen` are persons).
 _ROLE_RE = re.compile(
     r"^(?:[Dd]e |[Hh]et )?(?i:" + "|".join(re.escape(r.replace("-", " ")) for r in _ROLES)
     + r") (?:van|voor) (?P<rest>.+)$")
@@ -162,17 +160,19 @@ class PublicNames:
             e.entity_type.upper() in ADDRESS_TYPES or e.layer == "list")))
         is_place = functools.lru_cache(4096)(lambda s: self.kind(s) in ("town", "region"))
 
-        def rest(v: str) -> str:
-            m = _ROLE_RE.match(" ".join(v.replace("-", " ").split()))
-            return m.group("rest").strip(" .,;:()\"")
-        # A role is no name unless its place is part of a name or stands in a
-        # personal context somewhere in the document.
+        def rest(v: str) -> str:   # the place of a role: guarded like any place
+            return _ROLE_RE.match(" ".join(v.replace("-", " ").split())).group("rest").strip(" .,;:()\"")
         roles = {v for v in names if v.casefold() not in denied and self.is_role(v)}
+        guarded = {rest(v) for v in roles}            # one pass for all of them
+        for e in detections:
+            k = self.kind(e.text or "") if e.entity_type.upper() in TYPES else None
+            if k in ("town", "region") or (k == "body" and " " not in _key(e.text)):
+                guarded.add(e.text.strip())
+        hits = occurrences(text, guarded)
         roles = {v for v in roles if self.kind(rest(v)) == "body" or not personal_somewhere(
-            text, rest(v), names - {v}, addresses, tier="place", is_place=is_place)}
+            text, rest(v), names - {v}, addresses, tier="place", is_place=is_place,
+            hits=hits.get(rest(v).casefold()))}
         persons = (names - roles) | denied
-        hits = occurrences(text, {e.text.strip() for e in detections
-                                  if e.entity_type.upper() in TYPES and e.text})
         verdict: dict[str, bool] = {}
         kept, dropped = [], {}
         for e in detections:

@@ -85,7 +85,7 @@ A role with a place is not a name: `de burgemeester van Utrecht` keeps
 ## Impact
 
 - Specs: `anonymization` (ADDED, three requirements).
-- Code: `src/wordsworth/public_names.py` (new), `src/wordsworth/detection_lists.py`,
+- Code: `src/wordsworth/public_names.py`, `public_names_guard.py`, `public_names_scan.py` (new), `src/wordsworth/detection_lists.py`,
   `src/wordsworth/pseudonymizer.py` (the call and one aggregate line),
   `scripts/build_public_names.py` (new).
 - Data: `lists/public-names.json` (new).
