@@ -1,0 +1,207 @@
+[
+ {
+  "kind": "place",
+  "name": "Den Haag",
+  "reden": "CBS spelt it 's-Gravenhage; documents write Den Haag."
+ },
+ {
+  "kind": "place",
+  "name": "Den Bosch",
+  "reden": "CBS spelt it 's-Hertogenbosch; documents write Den Bosch."
+ },
+ {
+  "kind": "place",
+  "name": "Friesland",
+  "reden": "The province; CBS spells it Fryslân."
+ },
+ {
+  "kind": "place",
+  "name": "Nederland",
+  "reden": "The country; Wikidata's label is Koninkrijk der Nederlanden."
+ },
+ {
+  "kind": "place",
+  "name": "Denemarken",
+  "reden": "Wikidata's label is Koninkrijk Denemarken."
+ },
+ {
+  "kind": "place",
+  "name": "China",
+  "reden": "Wikidata's label is Volksrepubliek China."
+ },
+ {
+  "kind": "place",
+  "name": "Eswatini",
+  "reden": "Current name; Wikidata's Dutch label is Swaziland."
+ },
+ {
+  "kind": "place",
+  "name": "Congo",
+  "reden": "Short form used for both Congo states."
+ },
+ {
+  "kind": "place",
+  "name": "Amerika",
+  "reden": "Common Dutch name for the United States."
+ },
+ {
+  "kind": "place",
+  "name": "Europa",
+  "reden": "The continent."
+ },
+ {
+  "kind": "place",
+  "name": "Caribisch Nederland",
+  "reden": "Bonaire, Sint Eustatius and Saba together."
+ },
+ {
+  "kind": "place",
+  "name": "Aruba",
+  "reden": "Country within the Kingdom."
+ },
+ {
+  "kind": "place",
+  "name": "Curaçao",
+  "reden": "Country within the Kingdom."
+ },
+ {
+  "kind": "place",
+  "name": "Sint Maarten",
+  "reden": "Country within the Kingdom."
+ },
+ {
+  "kind": "place",
+  "name": "Bonaire",
+  "reden": "Special municipality; the register lists 'Openbaar Lichaam Bonaire'."
+ },
+ {
+  "kind": "place",
+  "name": "Randstad",
+  "reden": "Region of the western Netherlands, no person."
+ },
+ {
+  "kind": "body",
+  "name": "Rijksoverheid",
+  "reden": "The central government."
+ },
+ {
+  "kind": "body",
+  "name": "Staat der Nederlanden",
+  "reden": "The State as a legal person."
+ },
+ {
+  "kind": "body",
+  "name": "Staten-Generaal",
+  "reden": "Parliament."
+ },
+ {
+  "kind": "body",
+  "name": "Tweede Kamer",
+  "reden": "Parliament; the register lists 'Tweede Kamer der Staten-Generaal'."
+ },
+ {
+  "kind": "body",
+  "name": "Eerste Kamer",
+  "reden": "Parliament; the register lists 'Eerste Kamer der Staten-Generaal'."
+ },
+ {
+  "kind": "body",
+  "name": "kabinet",
+  "reden": "The government."
+ },
+ {
+  "kind": "body",
+  "name": "Provinciale Staten",
+  "reden": "Provincial council, a body of every province."
+ },
+ {
+  "kind": "body",
+  "name": "Gedeputeerde Staten",
+  "reden": "Provincial executive, a body of every province."
+ },
+ {
+  "kind": "body",
+  "name": "GS",
+  "reden": "Gedeputeerde Staten, the abbreviation every province uses."
+ },
+ {
+  "kind": "body",
+  "name": "college van burgemeester en wethouders",
+  "reden": "Municipal executive."
+ },
+ {
+  "kind": "body",
+  "name": "college van B&W",
+  "reden": "Municipal executive."
+ },
+ {
+  "kind": "body",
+  "name": "college van B en W",
+  "reden": "Municipal executive."
+ },
+ {
+  "kind": "body",
+  "name": "Raad van State",
+  "reden": "Council of State; in the register under its divisions."
+ },
+ {
+  "kind": "body",
+  "name": "Europese Unie",
+  "reden": "Public body of which the Netherlands is a member."
+ },
+ {
+  "kind": "body",
+  "name": "EU",
+  "reden": "Europese Unie."
+ },
+ {
+  "kind": "body",
+  "name": "Europese Commissie",
+  "reden": "Executive of the European Union."
+ },
+ {
+  "kind": "body",
+  "name": "Europees Parlement",
+  "reden": "Parliament of the European Union."
+ },
+ {
+  "kind": "body",
+  "name": "Verenigde Naties",
+  "reden": "Intergovernmental organisation."
+ },
+ {
+  "kind": "body",
+  "name": "het Rijk",
+  "reden": "The central government. Only with the article: bare 'Rijk' and 'de Rijk' are also a surname."
+ },
+ {
+  "kind": "place",
+  "name": "Ter Apel",
+  "reden": "Village (asylum registration centre), frequent in asylum documents; CBS woonplaatsen that start with a particle are left out by the build because many are surnames (De Waal, Ten Boer), this one is added by name."
+ },
+ {
+  "kind": "place",
+  "name": "Limburg-Noord",
+  "reden": "Safety region (Veiligheidsregio Limburg-Noord); the register lists it only inside a longer name."
+ },
+ {
+  "kind": "place",
+  "name": "Gelderland-Midden",
+  "reden": "Safety region; the register names the body 'Veiligheids- en Gezondheidsregio Gelderland-Midden'."
+ },
+ {
+  "kind": "body",
+  "name": "Belastingdienst",
+  "reden": "Central government service; the register lists it as an organisational unit of Financiën, a type the build leaves out."
+ },
+ {
+  "kind": "body",
+  "name": "Dienst Toeslagen",
+  "reden": "Central government service; the register lists it as an organisational unit of Financiën, a type the build leaves out."
+ },
+ {
+  "kind": "body",
+  "name": "Douane",
+  "reden": "Central government service; the register lists it as an organisational unit of Financiën, a type the build leaves out."
+ }
+]

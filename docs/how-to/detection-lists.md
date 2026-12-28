@@ -120,6 +120,62 @@ naam herstel je zoals hierboven, met de hand. Dit bewijst dat de regel wordt
 geoefend en dat er geen `Ton`-achtige entry verscheept is, niet dat de
 gazetteer compleet is.
 
+## Plaatsen en overheden: `public-names.json`
+
+Mark, 2026-12-28: "namen provincies, steden en overheden zijn nooit PII, het
+zijn geen personen." Een detectie van type `LOCATION` of `ORGANIZATION` waarvan
+de **hele** waarde een provincie, gemeente, woonplaats, land of overheidsorgaan
+is (of `gemeente X`, `provincie X`, `college van B&W van X`, ...), wordt niet
+gepseudonimiseerd (`wordsworth/public_names.py`, change
+`public-names-are-not-pii`). Andere types nooit, en een bedrijf nooit: een
+eenmanszaak is een natuurlijk persoon.
+
+**Woonplaatsen en gemeenten** zijn vaak ook achternamen (`Hoorn`, `Dongen`,
+`Vries`). Die blijven alleen leesbaar als élk voorkomen in het document in een
+context uit een vaste lijst staat waarvan bekend is dat het over een plaats
+gaat: na `in`, `uit`, `gemeente`, `provincie`; na `gevestigd te`; na
+`burgemeester van`, `inwoners van` en dergelijke; als tabelregel (`Huizen 120`)
+naast een gelijke regel, datumregel (`Bussum, 12 mei`), kolom van plaatsen; na
+een postbus-postcode; in een opsomming met komma's. Elke andere context (`het
+bezwaar van Hoorn`, `naar Vries`, `Hoorn vraagt ...`, een ondertekening) houdt
+de waarde gemaskeerd. Provincies, landen
+en regio's zijn zelden een achternaam en blijven leesbaar tenzij ze op de plek
+van een achternaam staan.
+
+Daarnaast blijven deze gevallen gemaskeerd, voor het hele document (vervangen
+gaat op waarde):
+
+- **Een achternaam die een plaats is** (`de Vries`, `Van Dongen`, `J.P. Hoorn`,
+  `DE VRIES`, `Jansen-Hoorn`, `Vries, H. de`): na een partikel achter een naam,
+  initialen of aanhef; na een hoofdletterpartikel of `de`/`ter`/`ten`; direct na
+  een gedetecteerde persoon; en overal als het woord deel is van een
+  gedetecteerde naam (`Elst` naast `Sanne Elst`). Woonplaatsen die met een
+  partikel beginnen (`De Waal`) staan niet op de lijst, tenzij het een gemeente
+  is (`De Bilt`) of de aanvulling ze noemt (`Ter Apel`).
+- **De plaats van een woonadres**: direct na een postcode-token, na
+  `<straat> <nummer>` of na een gedetecteerd adres. Een postbus is geen
+  woonadres en houdt zijn plaats.
+- **Een deny-regel wint**: wat `deny.json` toevoegt, valt nooit als openbaar weg.
+- Een **rol** met een plaats (`de burgemeester van Utrecht`) is geen naam en
+  blijft leesbaar; staat er een naam in, dan wordt die gemaskeerd.
+
+**Waar de lijst vandaan komt.** `scripts/build_public_names.py` bouwt hem uit
+CBS 86312NED (woonplaatsen, gemeenten, provincies; CC BY 4.0), het Register
+van Overheidsorganisaties (CC0; alleen naam en afkorting, nooit `functies`) en
+Wikidata (landen; CC0), plus een korte aanvulling met een reden per regel. De
+URL en sha256 van elke bron staan in `_herkomst`. Niet met de hand bewerken:
+voeg toe aan `scripts/public_names_supplement.json` (met reden) en bouw opnieuw:
+
+```sh
+uv run python scripts/build_public_names.py /tmp/pn --fetch
+```
+
+**De lijst zit in `lists_hash`.** Anders dan `voornamen.json`: een wijziging
+hier verandert wat er in elk document leesbaar is. Na een deploy is dus elk
+document achterstallig (`only_outdated` vindt ze) en antwoordt `redacted.pdf`
+409 `stale` tot het document opnieuw is verwerkt. Deploy en herverwerk daarom
+'s nachts, kort na elkaar.
+
 ## Waar de lijsten leven
 
 In de repo (`lists/`), mee in het image, **niet** in een ConfigMap. De

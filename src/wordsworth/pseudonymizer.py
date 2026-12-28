@@ -24,6 +24,7 @@ from .anonymizer import AnonymizationResult
 from .config import settings
 from .crypto import decrypt, encrypt
 from .detection_lists import DetectionLists
+from .public_names import LAYER as PUBLIC_LAYER
 from .detection_stats import DETERMINISTIC, DetectionStats
 from .keys import DEFAULT_DOMAIN, KeyProvider, scope_for
 from .mapping_store import MappingStore
@@ -230,6 +231,9 @@ class ReversibleAnonymizer:
         result = self._deterministic.anonymize(text)  # keyed deterministic tokens
         body = result.text
         if not body.strip():
+            # The lists in force, also for an empty text: else `only_outdated`
+            # selects this document again on every run.
+            result.lists_hash = self._lists.hash
             return result
         try:
             entities = self._detect(body)
@@ -245,7 +249,7 @@ class ReversibleAnonymizer:
         entities = entities + particle_names.detect(body)
         # Allow/deny lists refine what the detectors found (typed; allow never
         # crosses types). Suppressions are counted, never silent.
-        entities, suppressed = self._lists.apply(body, entities)
+        entities, suppressed, public = self._lists.apply_detailed(body, entities)
         hosts = [_host_span(body, b, e) for b, e in self._lists.allowed_spans(body, "URL")]
         body, entity_counts = self._pseudonymize_entities(body, entities, protected=hosts)
         counts = dict(result.counts)
@@ -261,6 +265,8 @@ class ReversibleAnonymizer:
                     stats.add(e.layer, e.entity_type, e.score)
         for t, n in suppressed.items():
             stats.add("suppressed_by_list", t, 1.0, n)
+        for t, n in public.items():  # public-names-are-not-pii: counts, no value
+            stats.add(PUBLIC_LAYER, t, 1.0, n)
         return AnonymizationResult(text=body, counts=counts, detections=stats.to_dict(),
                                    lists_hash=self._lists.hash)
 

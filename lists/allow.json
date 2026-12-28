@@ -14,7 +14,7 @@
     "Wat hier NIET op hoort: een naam. CI toetst elke regel tegen het",
     "evalcorpus, waar bekend is wat er aan PII in zit.",
     "",
-    "Wat hier BEWUST NIET op staat: 'naarden' (378 voorkomens) en 'noord-holland'. Dat zijn echte plaatsnamen die de OCR met een kleine letter afleverde. De lijst bevat woorden die GEEN naam zijn; hij bevat geen namen die toevallig grof zijn."
+    "Wat hier BEWUST NIET op staat: 'naarden' (378 voorkomens) en 'noord-holland'. Dat zijn echte plaatsnamen die de OCR met een kleine letter afleverde. De lijst bevat woorden die GEEN naam zijn; hij bevat geen namen die toevallig grof zijn. Sinds 2026-12-28 (public-names-are-not-pii) blijven zulke plaatsnamen wel leesbaar, via public-names.json en niet via deze lijst."
   ],
   "LOCATION": [
     {
