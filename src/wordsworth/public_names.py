@@ -9,19 +9,19 @@ stays readable. Nothing else changes: PERSON, ADDRESS and every other type are
 never exempted, a value that is only partly a public name stays masked, and a
 deny-list detection is never dropped.
 
-Guards (`public_names_guard.py`, design.md): a place is readable only in
-contexts known to be about a place; a bare role with a public name (`de
+Guards: `public_names_guard.py`; a bare role with a public name (`de
 burgemeester van Utrecht`) is no person's name.
 """
 from __future__ import annotations
 
+import functools
 import json
 import re
 import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
 
-from .public_names_guard import addresses_pattern, personal_somewhere
+from .public_names_guard import addresses_pattern, occurrences, personal_somewhere
 
 FILE = "public-names.json"
 LAYER = "public_name"
@@ -30,7 +30,6 @@ TYPES = frozenset({"LOCATION", "LOCATIE", "ORGANIZATION", "ORGANISATIE"})
 PERSON_TYPES = frozenset({"PERSON", "PERSOON"})
 ADDRESS_TYPES = frozenset({"ADDRESS", "ADRES"})
 _PLACE_KEYS = ("provincies", "gemeenten", "woonplaatsen", "landen")
-# Towns and regions: both guarded as places (public_names_guard.py).
 _TOWN_KEYS = ("gemeenten", "woonplaatsen", "plaatsen_aanvulling")
 _REGION_KEYS = ("provincies", "landen", "regios")
 
@@ -85,8 +84,7 @@ class PublicNames:
     regions: frozenset[str] = frozenset()
     bodies: frozenset[str] = frozenset()
     raw: bytes = b""
-    #: Abbreviations as written (`ROB`): matched only in that spelling, so the
-    #: first name `Rob` is not the Raad voor het Openbaar Bestuur.
+    #: Abbreviations as written (`ROB`): `Rob` is a first name, not the Raad.
     abbreviations: frozenset[str] = frozenset()
 
     @classmethod
@@ -160,9 +158,9 @@ class PublicNames:
         denied = {e.text.strip().casefold() for e in detections if e.layer == "list" and e.text}
         names = {e.text.strip() for e in detections
                  if e.entity_type.upper() in PERSON_TYPES and e.text and e.text.strip()}
-        addresses = addresses_pattern(e.text.strip() for e in detections if e.text and (
-            e.entity_type.upper() in ADDRESS_TYPES or e.layer == "list"))
-        is_place = lambda s: self.kind(s) in ("town", "region")  # noqa: E731
+        addresses = addresses_pattern(text, (e.text.strip() for e in detections if e.text and (
+            e.entity_type.upper() in ADDRESS_TYPES or e.layer == "list")))
+        is_place = functools.lru_cache(4096)(lambda s: self.kind(s) in ("town", "region"))
 
         def rest(v: str) -> str:
             m = _ROLE_RE.match(" ".join(v.replace("-", " ").split()))
@@ -173,6 +171,8 @@ class PublicNames:
         roles = {v for v in roles if self.kind(rest(v)) == "body" or not personal_somewhere(
             text, rest(v), names - {v}, addresses, tier="place", is_place=is_place)}
         persons = (names - roles) | denied
+        hits = occurrences(text, {e.text.strip() for e in detections
+                                  if e.entity_type.upper() in TYPES and e.text})
         verdict: dict[str, bool] = {}
         kept, dropped = [], {}
         for e in detections:
@@ -188,7 +188,8 @@ class PublicNames:
                     several = kind == "body" and " " in _ARTICLE.sub("", _key(value))
                     tier = "body" if kind == "body" else "place"
                     verdict[value] = kind is not None and (several or not personal_somewhere(
-                        text, value, persons, addresses, tier=tier, is_place=is_place))
+                        text, value, persons, addresses, tier=tier, is_place=is_place,
+                        hits=hits.get(value.strip(" .,;:()\"").casefold())))
                 public = verdict[value]
             else:
                 public = False

@@ -32,9 +32,21 @@ def _gone(word: str, text: str) -> bool:
     ("Bakker 10\nBergen 12\nBuren 14\nJansen 16",
      [("LOCATION", "Bergen"), ("LOCATION", "Buren")], "Bergen"),
     ("Advies van Rob over het dossier.", [("ORGANIZATION", "Rob")], "Rob"),
+    # Round five: a surname that starts with `in`/`uit`.
+    ("Geachte mevrouw In 't Veld, uw bezwaar is ontvangen.", [("LOCATION", "'t Veld")], "'t Veld"),
+    ("Jan in 't Veld heeft het verzoek ingediend.",
+     [("PERSON", "Jan"), ("LOCATION", "'t Veld")], "'t Veld"),
+    ("Mevrouw Uit den Bosch heeft bezwaar gemaakt.", [("LOCATION", "den Bosch")], "den Bosch"),
+    ("Piet uit den Bosch is aanwezig.", [("LOCATION", "den Bosch")], "den Bosch"),
 ])
+
+
 def test_round_four_stays_masked(text, found, word):
     assert _gone(word, _run(text, *found).text)
+
+
+def test_in_den_haag_stays_readable():
+    assert "Den Haag" in _run("De opvang in Den Haag gaat door.", ("LOCATION", "Den Haag")).text
 
 
 def test_a_deny_rule_in_other_case_still_wins():
@@ -50,8 +62,14 @@ def test_the_guard_is_linear_on_a_long_document():
     lists = DetectionLists.load(LIJSTEN)
     text = (" " * 10000 + "Hoorn\n") + "het bureau is gevestigd te Utrecht en meer tekst " * 7000
     text += "\n".join(("Utrecht 120", "Arnhem 340")[i % 2] for i in range(20000))
+    names = DetectionLists.load(LIJSTEN).public
+    import json
+    gemeenten = json.loads((LIJSTEN / "public-names.json").read_text("utf-8"))["gemeenten"]
+    text += "\n" + " ".join(f"in {g}," for g in gemeenten) * 3
     ents = [Entity("LOCATION", v, 0, 0, "gliner", 0.9) for v in ("Hoorn", "Utrecht", "Arnhem")]
-    ents += [Entity("ADDRESS", f"Kerkstraat {i}", 0, 0, "gliner", 0.9) for i in range(600)]
+    ents += [Entity("LOCATION", g, 0, 0, "gliner", 0.9) for g in gemeenten]
+    ents += [Entity("ADDRESS", f"Kerkstraat {i}", 0, 0, "gliner", 0.9) for i in range(2000)]
+    assert names
     t0 = time.monotonic()
     lists.apply_detailed(text, ents)
-    assert time.monotonic() - t0 < 20
+    assert time.monotonic() - t0 < 60
