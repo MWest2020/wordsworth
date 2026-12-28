@@ -40,15 +40,18 @@
   a list of surname shapes is never complete:
   - **Towns** (woonplaatsen, municipalities): many are surnames (`Hoorn`,
     `Dongen`, `Vries`). A town is readable only when **every** occurrence in
-    the document stands in a context known to be about a place: after `in`,
-    `te`, `naar`, `uit`, `tussen`, `gemeente`, `provincie`, `regio`, ...; after
-    lower-case `van` that follows a lower-case word or a heading noun (`de
-    burgemeester van Utrecht`, `Aandeel van Groningen`); a table row (`Huizen
-    120`), a dateline (`Bussum, 12 mei`), a column where the neighbouring line
-    is a number or a public name; after a readable (PO-box) postcode; in a list
-    of public names (`Huizen, Laren en Blaricum`). Anything else -- a sentence
-    that starts with it (`Hoorn vraagt ...`), a name before it, a signature --
-    keeps it masked. An unknown context errs towards protection.
+    the document stands in a context from a closed list known to be about a
+    place: after `in`, `uit`, `vanuit`, `nabij`, `gemeente`, `provincie`,
+    `regio`, ...; after `te` following a lower-case word (`gevestigd te`);
+    after `van` following a closed list of nouns (`burgemeester van`,
+    `inwoners van`, `Provinciale Staten van`); a table row with a neighbouring
+    row of the same shape (`Huizen 120`), a dateline (`Bussum, 12 mei`), a
+    column where two of the four nearest lines are places; after a readable
+    (PO-box) postcode; in a comma list of places (`Huizen, Laren en Blaricum`).
+    Anything else keeps it masked: possessives (`het bezwaar van Hoorn`),
+    `naar`/`via`/`tussen` (they also stand before people), a sentence that
+    starts with it (`Hoorn vraagt ...`), a name before it, a signature. An
+    unknown context errs towards protection.
   - **Regions** (provinces, countries, the regions bodies are named after) and
     **one-word bodies**: rarely a surname. Readable unless an occurrence stands
     where a surname does: after a capitalised or all-caps particle, a short

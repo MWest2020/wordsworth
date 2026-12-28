@@ -42,17 +42,20 @@ _PREFIXES = ("college van burgemeester en wethouders van", "college van b&w van"
              "gemeente", "provincie", "waterschap", "hoogheemraadschap",
              "veiligheidsregio", "regio", "stad", "rechtbank", "gerechtshof")
 _ARTICLE = re.compile(r"^(?:de|het|'t)\s+")
-_ROLES = ("burgemeester", "loco-burgemeester", "wethouder", "wethouders",
-          "gemeentesecretaris", "griffier", "commissaris van de koning",
-          "commissaris van de koningin", "gedeputeerde", "minister",
-          "staatssecretaris", "voorzitter", "directeur", "secretaris",
-          "dijkgraaf", "gouverneur", "ambassadeur", "consul", "ombudsman")
+# Roles that govern a place; the others only a body (`minister van ...`).
+_PLACE_ROLES = ("burgemeester", "loco-burgemeester", "wethouder", "wethouders",
+                "gemeentesecretaris", "griffier", "commissaris van de koning",
+                "commissaris van de koningin", "gedeputeerde", "dijkgraaf", "gouverneur")
+_ROLES = _PLACE_ROLES + ("minister", "staatssecretaris", "voorzitter", "directeur",
+                         "secretaris", "ambassadeur", "consul", "ombudsman")
 # Matched on the value as written: the preposition must be there and in lower
 # case (`burgemeester van Utrecht`), never optional (`burgemeester Hoorn` is a
 # person) and never a capitalised particle (`directeur Van Dongen`).
 _ROLE_RE = re.compile(
     r"^(?:[Dd]e |[Hh]et )?(?i:" + "|".join(re.escape(r.replace("-", " ")) for r in _ROLES)
     + r") (?:van|voor) (?P<rest>.+)$")
+_PLACE_ROLE_RE = re.compile(r"^(?:[Dd]e |[Hh]et )?(?i:" + "|".join(
+    re.escape(r.replace("-", " ")) for r in _PLACE_ROLES) + ") ")
 _PARTICLE_START = re.compile(r"^(?i:de|den|der|ter|ten|te|van|het|'t)\s")
 _ABBREVIATION = re.compile(r"[A-Z][A-Z&+-]{1,7}")
 
@@ -90,7 +93,7 @@ class PublicNames:
         path = Path(directory) / FILE
         raw = path.read_bytes()
         data = json.loads(raw)
-        if not isinstance(data, dict) or not data.get("_herkomst", {}).get("sources"):
+        if not isinstance(data, dict) or not (data.get("_herkomst") or {}).get("sources"):
             raise ValueError(f"{path}: no _herkomst.sources; a list that cannot "
                              "say where it came from is not reviewable")
         for k in (*_PLACE_KEYS, "organen"):
@@ -136,7 +139,9 @@ class PublicNames:
             return False
         rest = m.group("rest")
         kind = self.kind(rest)
-        return kind is not None and not _PARTICLE_START.match(rest)
+        if kind is None or _PARTICLE_START.match(rest):
+            return False
+        return kind == "body" or bool(_PLACE_ROLE_RE.match(" ".join(value.replace("-", " ").split())))
 
     def filter(self, text: str, detections: list) -> tuple[list, dict[str, int]]:
         """(kept, dropped count per type). Pure: no value leaves this frame."""
@@ -148,9 +153,11 @@ class PublicNames:
         roles = {v for v in names if v not in denied and self.is_role(v)}
         persons = names - roles
         # A role whose place is a word of a detected name is that person.
-        roles = {v for v in roles if not any(
-            re.search(r"(?<!\w)" + re.escape(_ROLE_RE.match(" ".join(
-                v.replace("-", " ").split())).group("rest").split()[-1]) + r"(?!\w)", p)
+        def last_word(v: str) -> str:
+            rest = _ROLE_RE.match(" ".join(v.replace("-", " ").split())).group("rest")
+            return rest.split()[-1].strip(" .,;:()\"")
+        roles = {v for v in roles if not any(re.search(
+            r"(?<!\w)" + re.escape(last_word(v)) + r"(?!\w)", p, re.IGNORECASE)
             for p in persons)}
         persons = names - roles
         addresses = {e.text.strip() for e in detections if e.text and (
@@ -170,7 +177,7 @@ class PublicNames:
                     several = kind == "body" and " " in _ARTICLE.sub("", _key(value))
                     verdict[value] = kind is not None and (several or not personal_somewhere(
                         text, value, persons, addresses, tier=kind,
-                        is_public=lambda s: self.kind(s) is not None))
+                        is_place=lambda s: self.kind(s) in ("town", "region")))
                 public = verdict[value]
             else:
                 public = False

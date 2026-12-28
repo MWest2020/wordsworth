@@ -55,7 +55,7 @@ def _patronen(path: Path, type_: str, regels) -> list[re.Pattern[str]]:
             continue
         if not isinstance(regel, dict) or not regel.get("patroon"):
             raise ValueError(f"{path}: {type_}: verwacht {{patroon, reden}}")
-        if not str(regel.get("reden", "")).strip():
+        if not str(regel.get("reden") or "").strip():
             raise ValueError(
                 f"{path}: {type_}: regel {regel['patroon']!r} heeft geen reden.")
         uit.append(re.compile(regel["patroon"]))
