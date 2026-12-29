@@ -33,18 +33,28 @@
       `Groningen`, `Fryslân`, `Drenthe`, `Twente` and masked `Vries` after
       `Hendrik de`. Rollback: revert homelab#182 (restores `sha-8f4d817`),
       then the reprocess Job with `WORDSWORTH_REPROCESS_ONLY_OUTDATED=1`.
-- [ ] 2.2 Reprocess the pilot dossier, then the rest with `only_outdated`, at
+- [x] 2.2 Reprocess the pilot dossier, then the rest with `only_outdated`, at
       night; `reprocess_counts` show LOCATION/ORGANIZATION tokens removed.
 
-      Started 2026-12-28 23:38 CET: Job `wordsworth-reprocess-public-names-a`
-      (the 38 documents the five pilot questions retrieve), then `-b1` and
-      `-b2` (the other 371, split in two by size and pinned to one API pod
-      each), all with `only_outdated`. First counts: the expected document of
-      question 3 went from 25 `LOCATION` tokens to 4; in the first 25
-      documents no `PERSON` count changed. About 3 minutes per document
-      (GLiNER plus passage embeddings), so the run lasts into 29 Dec.
-      Still open: all 409 done, 0 failed, and a final `only_outdated` run
-      that selects nothing.
+      28 Dec 23:38 to 29 Dec 08:25 CET, three Jobs: `-a` (the 38 documents the
+      five pilot questions retrieve; 38 re-anonymised, 0 failed, 14,129 s),
+      `-b1` and `-b2` (the other 371, split by size and pinned to one API pod
+      each; 185 + 185 re-anonymised, 1 failed, 28,811 s and 26,697 s). Over
+      the 408 re-anonymised documents: `LOCATION` 8,088 -> 7,339 distinct
+      tokens, `ORGANIZATION` 6,781 -> 6,470, `PERSON` 3,793 -> 3,763; every
+      other type unchanged. The `PERSON` tokens that went are, in the documents
+      checked, the detector's `PERSON` for a role with a body (`de minister
+      van Binnenlandse Zaken en Koninkrijksrelaties`, `de staatssecretaris van
+      Justitie en Veiligheid`); in two documents last re-anonymised on 26 Oct
+      (before the particle-name rule of 3 Nov) one token went without a
+      readable role, which fits that rule merging a split name and is not
+      checked by value. The one failure, `969a5627`, is the same
+      `waarde-overleefde-vervanging` (a LOCATION value of 20 characters) it
+      already failed with on 26 Oct; it keeps its September text and stays
+      outdated. `only_outdated` now selects that one document and nothing
+      else (409 indexed, 1 outdated). 41 documents report
+      `value-not-located` for their redacted PDF, the known category of #259.
+
 - [x] 2.3 Pilot questions before and after, recorded in
       `docs/explanation/lessons-contextual-retrieval.md`.
 
