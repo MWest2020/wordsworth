@@ -20,8 +20,36 @@
       `test_a_list_without_provenance_is_refused`.
 
 ## 2. Deploy and corpus
-- [ ] 2.1 Homelab digest bump (api + init-job), CI green, independent review.
+- [x] 2.1 Homelab digest bump (api + init-job), CI green, independent review.
+
+      Eight rounds of independent review (agy) on #660; every failing input
+      a round named is a test (`tests/test_public_names*.py`). The design moved
+      from a list of surname shapes (rounds 1-2) to a closed list of place
+      contexts (round 3 on), because each round found shapes the list missed.
+      The last two rounds found only cost issues, fixed with tests. Merged
+      green as 8540981; deployed 2026-12-28 23:37 CET (homelab#182, image
+      `sha256:30fb0155...`, tag `sha-8540981`). In the running pod: lists hash
+      `830659d030c4...`, 2,529 towns, 283 regions, 1,666 bodies; a probe kept
+      `Groningen`, `Fryslân`, `Drenthe`, `Twente` and masked `Vries` after
+      `Hendrik de`. Rollback: revert homelab#182 (restores `sha-8f4d817`),
+      then the reprocess Job with `WORDSWORTH_REPROCESS_ONLY_OUTDATED=1`.
 - [ ] 2.2 Reprocess the pilot dossier, then the rest with `only_outdated`, at
       night; `reprocess_counts` show LOCATION/ORGANIZATION tokens removed.
-- [ ] 2.3 Pilot questions before and after, recorded in
+
+      Started 2026-12-28 23:38 CET: Job `wordsworth-reprocess-public-names-a`
+      (the 38 documents the five pilot questions retrieve), then `-b1` and
+      `-b2` (the other 371, split in two by size and pinned to one API pod
+      each), all with `only_outdated`. First counts: the expected document of
+      question 3 went from 25 `LOCATION` tokens to 4; in the first 25
+      documents no `PERSON` count changed. About 3 minutes per document
+      (GLiNER plus passage embeddings), so the run lasts into 29 Dec.
+      Still open: all 409 done, 0 failed, and a final `only_outdated` run
+      that selects nothing.
+- [x] 2.3 Pilot questions before and after, recorded in
       `docs/explanation/lessons-contextual-retrieval.md`.
+
+      Before 28 Dec 20:55, after 29 Dec 00:10-03:49 CET, through the API pod.
+      Question 3: the region names now reach the model (25 tokens down to 4 in
+      the expected document), the 3B model still does not answer from the
+      table. Questions 1 and 2 went from no grounded answer to a weak grounded
+      one, 4 and 5 stay without one; search is unchanged.
