@@ -45,5 +45,11 @@
       (GLiNER plus passage embeddings), so the run lasts into 29 Dec.
       Still open: all 409 done, 0 failed, and a final `only_outdated` run
       that selects nothing.
-- [ ] 2.3 Pilot questions before and after, recorded in
+- [x] 2.3 Pilot questions before and after, recorded in
       `docs/explanation/lessons-contextual-retrieval.md`.
+
+      Before 28 Dec 20:55, after 29 Dec 00:10-03:49 CET, through the API pod.
+      Question 3: the region names now reach the model (25 tokens down to 4 in
+      the expected document), the 3B model still does not answer from the
+      table. Questions 1 and 2 went from no grounded answer to a weak grounded
+      one, 4 and 5 stay without one; search is unchanged.

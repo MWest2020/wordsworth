@@ -193,6 +193,18 @@ re-anonymised:
   | 1 | no grounded answer | "Minimaal 46% gerealiseerd", citing `81186025` (expected `f7a104e2`, first in search) |
   | 2 | no grounded answer | the letters to the neighbourhood and when the press release goes out, citing `07dcade1` (expected `ff52c6c4`, second in search) |
   | 3 | "zie bijlage", citing the expected document | "Geen duidelijke informatie", citing the expected document |
+  | 4 | the single token `[LOCATION:db6d234d]`, citing `ff40e3c3` | no grounded answer |
+  | 5 | no grounded answer | no grounded answer |
+
+  Search did not change: each expected document is still first or second.
+  Over the 38 documents these questions retrieve (Job
+  `wordsworth-reprocess-public-names-a`, 38 re-anonymised, 0 failed, 14,129 s):
+  `LOCATION` 1,712 -> 1,613 tokens, `ORGANIZATION` 1,435 -> 1,393, `PERSON`
+  491 -> 489 (both in one document, where the detector had typed `Minister
+  van Binnenlandse Zaken en Koninkrijksrelaties` as a person: a role with a
+  body), every other type unchanged. Most place names stay tokens because the
+  guard only frees a town in a context known to be about a place; that is
+  the cost of not leaving a surname readable.
 
 Known question 5 ("Wat adviseerde de omgevingsdienst over het milieukader
 ..."), after homelab#180 (with the ratio fix): five passages, the expected document second among
