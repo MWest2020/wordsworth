@@ -164,6 +164,36 @@ UTC:
   any model. Getting the right text to the model is necessary, not sufficient.
 - 344-349 s for one answer on a 2-CPU pod: the prompt prefill dominates.
 
+After `public-names-are-not-pii` (wordsworth #660, homelab#182, 2026-12-28
+23:37 CET; Mark: "namen provincies, steden en overheden zijn nooit PII"), the
+same question again, 2026-12-29 00:10 CET, with the expected document
+re-anonymised:
+
+- The expected document's table is a column of the **25 safety regions**
+  (2,000 places each), not of the provinces. Its stored text went from 25
+  `LOCATION` tokens to 4 (`reprocess_counts`: before 25, after 4, removed 21,
+  added 0); `PERSON` counts in the other re-anonymised documents did not
+  change. The four left are names the list does not hold or OCR broke
+  (`Midden- en West-Brabant` split over a line).
+- What reached the model (read-only replay of the source choice): four
+  passages, the expected document first, now with `Groningen Fryslan Drenthe
+  ... Twente ... Kennemerland ... Haaglanden ...` readable.
+- The answer: `Geen duidelijke informatie`, citing the expected document and
+  `f7a104e2` (685 s, under load from the re-anonymisation run). Before the
+  change (2026-12-28 20:55 CET): "verdeeld over verschillende provincies, zie
+  bijlage:", citing the expected document. Neither answers the question.
+- So the names now reach the model, and the 3B model still does not read a
+  column of 25 names followed by a column of 25 figures as a table. That is the
+  next limit: the table's shape after text extraction, and the model.
+- The other known questions, same night (answers of a 3B model at default
+  temperature vary between runs, so one run each says little):
+
+  | # | before (28 Dec 20:55) | after (29 Dec 00:30-01:10) |
+  | --- | --- | --- |
+  | 1 | no grounded answer | "Minimaal 46% gerealiseerd", citing `81186025` (expected `f7a104e2`, first in search) |
+  | 2 | no grounded answer | the letters to the neighbourhood and when the press release goes out, citing `07dcade1` (expected `ff52c6c4`, second in search) |
+  | 3 | "zie bijlage", citing the expected document | "Geen duidelijke informatie", citing the expected document |
+
 Known question 5 ("Wat adviseerde de omgevingsdienst over het milieukader
 ..."), after homelab#180 (with the ratio fix): five passages, the expected document second among
 them, estimated 3,418 tokens, nothing cut; 200 in 303 s with two verified
