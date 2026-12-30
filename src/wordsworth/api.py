@@ -794,9 +794,6 @@ def create_app(
                 raise HTTPException(status_code=404, detail="unknown document")
             return meta
 
-        @app.post("/documents/{document_id}/feedback", status_code=201,
-                  summary="Record detection feedback (false positive / negative)",
-                  tags=["write"], dependencies=[Depends(gates.corpus_read)])
         def document_feedback(document_id: UUID, body: FeedbackRequest,
                               request: Request) -> dict:
             """Append a ``detection_feedback`` access event (from == to state) to
@@ -824,6 +821,12 @@ def create_app(
                 session.commit()
                 return {"document_id": str(document_id), "seq": rec.seq,
                         "recorded": payload}
+
+        app.router.add_api_route(
+            "/documents/{document_id}/feedback", document_feedback,
+            methods=["POST"], status_code=201,
+            summary="Record detection feedback (false positive / negative)",
+            tags=["write"], **read_gate.before_body(gates.corpus_read))
 
         if store is not None and search_index is not None:
 
@@ -1004,8 +1007,6 @@ def create_app(
                         dossier_id=str(dossier_id),
                         topics=[_topic_out(t) for t in listing(session, dossier_id)])
 
-            @app.patch("/topics/{topic_id}", summary="Hernoem een onderwerp",
-                       tags=["read"], dependencies=[Depends(gates.corpus_read)])
             def rename_topic(topic_id: UUID, body: RenameTopicRequest
                              ) -> TopicResponse:
                 """Geef een onderwerp een naam van een mens. De berekende naam
@@ -1020,6 +1021,11 @@ def create_app(
                     out = _topic_out(topic)
                     session.commit()
                 return out
+
+            app.router.add_api_route(
+                "/topics/{topic_id}", rename_topic, methods=["PATCH"],
+                summary="Hernoem een onderwerp", tags=["read"],
+                **read_gate.before_body(gates.corpus_read))
 
             from .topic_labels_api import mount as _mount_labels
             _mount_labels(app, session_factory, search_index, generator,
@@ -1685,7 +1691,6 @@ def create_app(
             toekennen, dus bij de grant. Dezelfde rol kan aan de een gegeven
             worden voor één document en aan de ander voor alles.
             """
-            _guard_grant_admin(request)
             with session_factory() as session:
                 try:
                     role = roles_mod.create(session, body.name, body.allowed_types,
@@ -1699,8 +1704,7 @@ def create_app(
 
         app.router.add_api_route(
             "/roles", create_role, methods=["POST"], summary="Maak een rol",
-            tags=["write"], dependencies=[Depends(gates.maintenance)],
-            route_class_override=read_gate.GateFirst)
+            tags=["write"], **read_gate.before_body(gates.maintenance, gates.grant_admin))
 
         def set_role_types(request: Request, name: str,
                            body: SetRoleTypesRequest) -> RoleResponse:
@@ -1711,7 +1715,6 @@ def create_app(
             te zeggen, laat "die gegevens zijn nooit gezien" lezen waar "vanaf nu
             niet meer" staat.
             """
-            _guard_grant_admin(request)
             with session_factory() as session:
                 try:
                     role = roles_mod.set_types(session, name, body.allowed_types,
@@ -1726,8 +1729,7 @@ def create_app(
         app.router.add_api_route(
             "/roles/{name}/types", set_role_types, methods=["PUT"],
             summary="Verander wat een rol toestaat", tags=["write"],
-            dependencies=[Depends(gates.maintenance)],
-            route_class_override=read_gate.GateFirst)
+            **read_gate.before_body(gates.maintenance, gates.grant_admin))
 
         def deactivate_role(request: Request, name: str,
                             body: RoleSwitchRequest) -> RoleResponse:
@@ -1738,25 +1740,21 @@ def create_app(
             uitgegeven grant moet terugvinden, mét een tijdvenster, precies op
             het moment dat je er geen wilt.
             """
-            _guard_grant_admin(request)
             return _switch(request, name, body, roles_mod.deactivate)
 
         app.router.add_api_route(
             "/roles/{name}/deactivate", deactivate_role, methods=["POST"],
             summary="Breakglass: zet een rol uit", tags=["write"],
-            dependencies=[Depends(gates.maintenance)],
-            route_class_override=read_gate.GateFirst)
+            **read_gate.before_body(gates.maintenance, gates.grant_admin))
 
         def activate_role(request: Request, name: str,
                           body: RoleSwitchRequest) -> RoleResponse:
-            _guard_grant_admin(request)
             return _switch(request, name, body, roles_mod.activate)
 
         app.router.add_api_route(
             "/roles/{name}/activate", activate_role, methods=["POST"],
             summary="Zet een rol weer aan", tags=["write"],
-            dependencies=[Depends(gates.maintenance)],
-            route_class_override=read_gate.GateFirst)
+            **read_gate.before_body(gates.maintenance, gates.grant_admin))
 
         def _switch(request, name, body, fn) -> RoleResponse:
             with session_factory() as session:
@@ -1790,7 +1788,6 @@ def create_app(
             """Idempotent: een bestaand paar opnieuw koppelen verandert niets en
             schrijft geen event. 404 voor een onbekende rol, zoals
             `PUT /roles/{name}/types`."""
-            _guard_grant_admin(request)
             with session_factory() as session:
                 try:
                     result = group_roles_mod.map_role(
@@ -1805,11 +1802,9 @@ def create_app(
         app.router.add_api_route(
             "/group-roles/{group}/{role}", put_group_role, methods=["PUT"],
             summary="Koppel een groep aan een rol", tags=["write"],
-            dependencies=[Depends(gates.maintenance)],
-            route_class_override=read_gate.GateFirst)
+            **read_gate.before_body(gates.maintenance, gates.grant_admin))
 
         def delete_group_role(request: Request, group: str, role: str) -> None:
-            _guard_grant_admin(request)
             with session_factory() as session:
                 group_roles_mod.unmap_role(session, group, role,
                                            actor=_actor(request),
@@ -1820,8 +1815,7 @@ def create_app(
             "/group-roles/{group}/{role}", delete_group_role, methods=["DELETE"],
             summary="Ontkoppel een groep van een rol (idempotent)",
             tags=["write"], status_code=204,
-            dependencies=[Depends(gates.maintenance)],
-            route_class_override=read_gate.GateFirst)
+            **read_gate.before_body(gates.maintenance, gates.grant_admin))
 
     # Grant admin surface: issue / inspect / revoke reveal grants. Needs only a
     # grant store (no key provider) — mounts wherever grants are configured.
@@ -1851,7 +1845,6 @@ def create_app(
             surface: the API is tailnet-internal and the returned grant_id is a
             bearer capability — full caller authentication is a pending decision.
             The issue is recorded in the key-lifecycle audit stream."""
-            _guard_grant_admin(request)
             doc_id = None
             if body.document_id:
                 try:
@@ -1912,8 +1905,7 @@ def create_app(
             "/grants", grant_issue, methods=["POST"], response_model=GrantResponse,
             status_code=201, tags=["admin"],
             summary="Issue a reveal grant (operator/admin; no caller auth yet)",
-            dependencies=[Depends(gates.maintenance)],
-            route_class_override=read_gate.GateFirst)
+            **read_gate.before_body(gates.maintenance, gates.grant_admin))
 
         @app.get("/grants/{grant_id}", response_model=GrantResponse, tags=["admin"],
                  summary="Inspect a grant", dependencies=[Depends(gates.grant_read)])
@@ -1927,7 +1919,6 @@ def create_app(
         def grant_revoke(grant_id: str, request: Request) -> GrantResponse:
             """Trek een grant in (idempotent). Zelfde issuer-scope als uitgeven:
             wie mag minten, mag intrekken — en omgekeerd niemand anders."""
-            _guard_grant_admin(request)
             with session_factory() as session:
                 gs = _grant_store_for(session)
                 if gs.get(grant_id) is None:
@@ -1941,8 +1932,7 @@ def create_app(
             "/grants/{grant_id}/revoke", grant_revoke, methods=["POST"],
             response_model=GrantResponse, tags=["admin"],
             summary="Revoke a grant (idempotent)",
-            dependencies=[Depends(gates.maintenance)],
-            route_class_override=read_gate.GateFirst)
+            **read_gate.before_body(gates.maintenance, gates.grant_admin))
 
     return app
 

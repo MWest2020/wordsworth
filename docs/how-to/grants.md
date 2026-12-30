@@ -1,6 +1,6 @@
 ---
 status: draft
-last_reviewed: 2026-12-23
+last_reviewed: 2026-12-30
 ---
 
 # Runbook: reveal grants
