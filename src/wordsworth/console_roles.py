@@ -8,7 +8,7 @@ je kunt aanvinken" op een dag stilletjes verschilt van "wat het systeem kent".
 """
 from __future__ import annotations
 
-from fastapi import Depends, Form, Request
+from fastapi import Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 
 from . import group_roles as group_roles_mod
@@ -40,9 +40,9 @@ def mount(router, session_factory, TEMPLATES, mag_beheren=None, caller=None,
     # the router's dependencies with a plain `isinstance(..., read_gate.Gate)`
     # check, so a router-level gate would make every console row report
     # `maintenance` (key-service-cutover-maintenance-gate-routes "Registration").
-    gated = (dict(dependencies=[Depends(maintenance)],
-                  route_class_override=read_gate.GateFirst)
-             if maintenance is not None else {})
+    # Declared, not called from the body, so a refused caller's form is never
+    # read (#529). Maintenance first, as before.
+    gated = read_gate.before_body(maintenance, mag_beheren)
 
     def _page(request, fout=""):
         with session_factory() as session:
@@ -61,8 +61,6 @@ def mount(router, session_factory, TEMPLATES, mag_beheren=None, caller=None,
 
     def create(request: Request, name: str = Form(...),
                types: list[str] = Form(default=[])):
-        if mag_beheren is not None:
-            mag_beheren(request)
         with session_factory() as session:
             try:
                 roles_mod.create(session, name, types,
@@ -80,8 +78,6 @@ def mount(router, session_factory, TEMPLATES, mag_beheren=None, caller=None,
 
     def switch(request: Request, name: str = Form(...), aan: str = Form(...),
                reason: str = Form("")):
-        if mag_beheren is not None:
-            mag_beheren(request)
         fn = roles_mod.activate if aan == "1" else roles_mod.deactivate
         with session_factory() as session:
             try:
@@ -97,8 +93,6 @@ def mount(router, session_factory, TEMPLATES, mag_beheren=None, caller=None,
 
     def map_group_role(request: Request, group: str = Form(...),
                        role: str = Form(...)):
-        if mag_beheren is not None:
-            mag_beheren(request)
         with session_factory() as session:
             try:
                 group_roles_mod.map_role(
@@ -115,8 +109,6 @@ def mount(router, session_factory, TEMPLATES, mag_beheren=None, caller=None,
 
     def unmap_group_role(request: Request, group: str = Form(...),
                          role: str = Form(...)):
-        if mag_beheren is not None:
-            mag_beheren(request)
         with session_factory() as session:
             group_roles_mod.unmap_role(
                 session, group, role,

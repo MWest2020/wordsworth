@@ -1,6 +1,6 @@
 ---
 status: draft
-last_reviewed: 2026-12-22
+last_reviewed: 2026-12-30
 ---
 
 # Runbook — optional API-key authentication
@@ -75,12 +75,16 @@ or corpus metadata, or changes what a reader sees:
 On the API routes the check is declared on the route, so it runs **before**
 parameter validation and before any lookup: a caller without corpus read gets
 the same `403 caller not authorized for corpus read` for an id that exists, one
-that does not, and a request with a parameter missing. (A body that is not JSON
-still answers 422 first, to anyone; that says nothing about the corpus.)
-`POST /ingest` refuses even earlier: before the upload is read at all, so a
-caller without corpus read cannot make the server spool his PDFs. (Only
-`/ingest` does this; other routes with a body, `POST /datasets/pseudonymize`
-included, still read it before they refuse, and nothing they read is kept.)
+that does not, and a request with a parameter missing.
+
+**Nothing a refused caller sends is read.** On every writing route, `/ingest`,
+`/datasets/pseudonymize`, the JSON routes and the console forms alike, the 403
+comes before the request body: an upload is not spooled and a malformed body is
+not explained (403, not 422). Three routes have to read first, because the body
+is what decides: the login form (the key) and the two reveal routes (the grant).
+A new route gets this from `read_gate.before_body(gate)`;
+`tests/test_refused_before_read.py` fails for one that does not. The size of a
+body is not capped by the API itself.
 
 Whoever calls `/ingest` (the thin client, a connector, an orchestrator) needs a
 key whose label is on the read list. With the read list empty, any key still

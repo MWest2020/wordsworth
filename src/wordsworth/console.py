@@ -44,6 +44,7 @@ from . import console_roles
 from . import console_share
 from . import console_shared
 from . import console_topics
+from . import read_gate
 from .auth import CONSOLE_COOKIE
 from .console_data import reach
 from .models import DeclaredCombination
@@ -155,10 +156,10 @@ def build_router(session_factory, keys: dict[str, str],
     console_search.mount(router, session_factory, search_index, TEMPLATES,
                          _mag_lezen, embedder)
     console_topics.mount(router, session_factory, search_index, TEMPLATES,
-                         _mag_lezen, _caller, generator, _may_issue)
+                         guard, _caller, generator, _may_issue)
     # Rollen achter dezelfde poort als de rest van de console. Wie bepaalt wat
     # een rol mag, bepaalt wat iedereen met die rol mag zien.
-    console_roles.mount(router, session_factory, TEMPLATES, _mag_beheren, _caller,
+    console_roles.mount(router, session_factory, TEMPLATES, admin_guard, _caller,
                         audit, maintenance=maintenance)
     # Leespoort en niet de beheerpoort: welke tokens er in welke documenten
     # staan is corpuskennis. Wie de lijsten aanpast doet dat in git, niet hier.
@@ -191,9 +192,7 @@ def build_router(session_factory, keys: dict[str, str],
         return TEMPLATES.TemplateResponse(request, "combinations.html",
                                           {"rows": rows, "fout": fout})
 
-    @router.post("/combinations", include_in_schema=False)
     def declare(request: Request, types: str = Form(...), reason: str = Form("")):
-        _mag_lezen(request)
         wanted = sorted({t.strip().upper() for t in re.split(r"[,\s]+", types)
                          if t.strip()})
         try:
@@ -212,6 +211,9 @@ def build_router(session_factory, keys: dict[str, str],
                 declared_by=_caller(request)))
             session.commit()
         return RedirectResponse("/console/combinations", status_code=303)
+
+    router.add_api_route("/combinations", declare, methods=["POST"],
+                         include_in_schema=False, **read_gate.before_body(guard))
 
     def _declared(session, with_reach=None) -> list[dict]:
         out = []
