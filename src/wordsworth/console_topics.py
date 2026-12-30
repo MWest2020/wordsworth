@@ -17,6 +17,7 @@ from fastapi import BackgroundTasks, Form, Request
 from fastapi.responses import HTMLResponse
 
 from . import concurrency
+from . import read_gate
 from . import topics as topics_mod
 from .console_topic_label import BEZIG, LABEL_SLOT, LOOPT_AL, in_background
 from .dossiers import DossierError
@@ -85,7 +86,6 @@ def mount(router, session_factory, search_index, TEMPLATES, mag_lezen=None,
             mag_lezen(request)
         return _page(request, dossier, fout)
 
-    @router.post("/topics", include_in_schema=False)
     def compute_page(request: Request, dossier: str = Form(...)):
         """Herbereken en toon meteen het resultaat.
 
@@ -94,8 +94,6 @@ def mount(router, session_factory, search_index, TEMPLATES, mag_lezen=None,
         doorsluizen via de URL zou drie getallen tot queryparameters maken die
         iedereen kan verzinnen.
         """
-        if mag_lezen is not None:
-            mag_lezen(request)
         if search_index is None:
             return _page(request, dossier,
                          "Deze instantie draait zonder zoekindex.")
@@ -122,7 +120,11 @@ def mount(router, session_factory, search_index, TEMPLATES, mag_lezen=None,
             "distance": uitkomst.distance, "min_size": uitkomst.min_size,
             "max_share": uitkomst.max_share})
 
-    @router.post("/topics/{topic_id}/label", include_in_schema=False)
+    # Declared, so a refused caller's form is never read (#529).
+    gated = read_gate.before_body(mag_lezen)
+    router.add_api_route("/topics", compute_page, methods=["POST"],
+                         include_in_schema=False, **gated)
+
     def label_page(request: Request, topic_id: UUID, achtergrond: BackgroundTasks,
                    dossier: str = Form(...)):
         """Start een label en wacht er niet op (topic-labels-llm).
@@ -133,8 +135,6 @@ def mount(router, session_factory, search_index, TEMPLATES, mag_lezen=None,
         meteen terug, en schrijft de server het label in een achtergrondtaak
         van dit verzoek. Eén tegelijk; een tweede klik start niets.
         """
-        if mag_lezen is not None:
-            mag_lezen(request)
         if search_index is None or generator is None:
             return _page(request, dossier, "Deze instantie draait zonder "
                          "zoekindex of taalmodel; een label schrijven kan hier niet.")
@@ -155,3 +155,6 @@ def mount(router, session_factory, search_index, TEMPLATES, mag_lezen=None,
             slot.release()
             raise
         return pagina
+
+    router.add_api_route("/topics/{topic_id}/label", label_page, methods=["POST"],
+                         include_in_schema=False, **gated)

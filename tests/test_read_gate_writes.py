@@ -77,19 +77,23 @@ def test_feedback_is_refused_for_an_existing_and_an_unknown_document(world, clie
 
 @pytest.mark.parametrize("method,path", [
     ("POST", "/documents/{id}/feedback"), ("PATCH", "/topics/{id}")])
-def test_a_body_that_is_not_json_is_422_for_anyone_and_changes_nothing(
+def test_a_body_that_is_not_json_is_403_and_changes_nothing(
         world, client, method, path):
-    """FastAPI parses a JSON body before it resolves dependencies (design.md):
-    the 422 says nothing about the corpus, so it is the same for an existing and
-    an unknown id."""
+    """The gate runs before the body is read (refuse-before-the-body-is-read,
+    #529): not the 422 a parsed body used to earn, and the same answer for an
+    existing and an unknown id. A reader still hears what is wrong."""
     real = world.doc_id if "feedback" in path else world.topic_id()
     before = world.snapshot()
-    headers = {"Content-Type": "application/json", "X-API-Key": KEY_OF["derde"]}
-    answers = [client.request(method, path.replace("{id}", i), content=b"{nope",
-                              headers=headers)
-               for i in (real, UNKNOWN_ID)]
-    assert {a.status_code for a in answers} == {422}
-    assert answers[0].json() == answers[1].json()
+
+    def ask(label, i):
+        return client.request(
+            method, path.replace("{id}", i), content=b"{nope",
+            headers={"Content-Type": "application/json", "X-API-Key": KEY_OF[label]})
+
+    for i in (real, UNKNOWN_ID):
+        resp = ask("derde", i)
+        assert (resp.status_code, resp.json()) == (403, CORPUS_READ)
+    assert ask("lezer", real).status_code == 422
     assert world.snapshot() == before
 
 

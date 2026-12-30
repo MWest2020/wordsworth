@@ -16,7 +16,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Callable
 
-from fastapi import HTTPException, Request
+from fastapi import Depends, HTTPException, Request
 from fastapi.routing import APIRoute
 
 from .auth import authorize_corpus_read, authorize_delete, authorize_grant_issue
@@ -89,7 +89,8 @@ class GateFirst(APIRoute):
     body before it resolves any dependency: for an upload, a caller without
     the right still had his files read and spooled to disk before the 403
     (ingest-requires-corpus-read). This route class runs the same `Gate`
-    objects first, then the normal handler, which runs them once more."""
+    objects first, then the normal handler, which runs them once more. Every
+    route that takes a body and refuses a caller uses it (#529)."""
 
     def get_route_handler(self):
         handler = super().get_route_handler()
@@ -104,6 +105,14 @@ class GateFirst(APIRoute):
             return await handler(request)
 
         return gate_first
+
+
+def before_body(*gates) -> dict:
+    """`add_api_route` arguments: ``gates``, in this order, before the body is
+    read. ``None`` is a gate this deployment does not have."""
+    present = [g for g in gates if g is not None]
+    return dict(dependencies=[Depends(g) for g in present],
+                route_class_override=GateFirst) if present else {}
 
 
 @dataclass(frozen=True)

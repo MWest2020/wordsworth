@@ -1,6 +1,6 @@
 ---
 status: draft
-last_reviewed: 2026-11-13
+last_reviewed: 2026-12-30
 ---
 
 # Architecture reference
@@ -174,10 +174,10 @@ check, `refuse_if_on`.
 Over HTTP, `MaintenanceGate` (`wordsworth.read_gate_maintenance`, re-exported
 as `read_gate.MaintenanceGate`) is a declared gate like the caller-right
 gates: while maintenance is on it answers 503 with `Retry-After: 60` and a
-detail naming maintenance. It is declared **last**, after the route's
-caller-right gate, so a caller that gate would refuse anyway still gets its
-own 403 — maintenance only decides once the caller is already allowed to
-write. `GateFirst` runs it, like the other declared gates, before FastAPI
+detail naming maintenance. On the three uploads it is declared **last**, after
+the route's caller-right gate, so a caller that gate would refuse anyway still
+gets its own 403. On the role, grant and console writes it is declared first:
+while writes are paused everybody gets the 503. `GateFirst` runs it, like the other declared gates, before FastAPI
 reads the request body, so a paused upload is never spooled. An app-level
 handler, `@app.exception_handler(maintenance.MaintenanceOn)`, maps the same
 exception to the same 503 when it is raised from inside a route body instead.
