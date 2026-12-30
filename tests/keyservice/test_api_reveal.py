@@ -159,6 +159,7 @@ ASSERTION_CAUSES = {
     "wrong_issuer": lambda key: _assertion(key, iss="https://kwaadaardig.example"),
     "foreign_audience": lambda key: _assertion(key, aud=["een-andere-app"]),
     "missing_email": lambda key: _assertion(key, email=""),
+    "email_is_a_key_label": lambda key: _assertion(key, email="console"),
     "unverified_email": lambda key: _assertion(key, email_verified=False),
     "cloudflare_style": lambda key: _assertion(key, iss="https://x.cloudflareaccess.com",
                                                aud=["x"]),

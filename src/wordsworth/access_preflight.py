@@ -21,6 +21,7 @@ import argparse
 
 from sqlalchemy import select
 
+from .caller_kinds import is_address
 from .db import make_engine, make_session_factory
 from .grants import ACTIVE
 from .models import GrantRecord
@@ -34,7 +35,7 @@ def at_risk(session, labels: set[str]) -> list[dict]:
     for g in rows:
         # An identity is an email address. Anything else is a label, and a label
         # is what stops working.
-        if "@" in g.recipient:
+        if is_address(g.recipient):
             continue
         out.append({"grant_id": g.grant_id, "recipient": g.recipient,
                     "types": sorted(g.allowed_types or []),

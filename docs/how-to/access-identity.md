@@ -1,6 +1,6 @@
 ---
 status: current
-last_reviewed: 2026-11-15
+last_reviewed: 2026-12-30
 ---
 
 # Logging in as a person instead of a keyring
@@ -82,6 +82,20 @@ console behind Keycloak (the `console` key remains the way in).
 
 Cloudflare Access is not affected: its assertion carries no such claim, and
 Access establishes the address itself.
+
+### A person is an address, a key is not
+
+The read list, the issuer list and a grant's recipient hold key labels
+(`console`, `cli`) and addresses side by side. So that a token can never be
+taken for a key (#530):
+
+- an assertion names a caller only when its `email` claim has the shape
+  `local@domain`. A claim that says `console` yields no caller: 401, like a bad
+  signature. This holds for Keycloak and for Cloudflare Access;
+- with a provider configured, a key **labelled** as an address stops the
+  application from starting: `WORDSWORTH_API_KEYS: label(s) ['…'] look like an
+  address`. Give the key a label without `@`. Check this before you turn a
+  provider on; without one, any label works.
 
 ## Groups (keycloak-groups-to-roles)
 
