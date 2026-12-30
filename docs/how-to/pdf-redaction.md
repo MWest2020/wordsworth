@@ -1,6 +1,6 @@
 ---
 status: draft
-last_reviewed: 2026-12-22
+last_reviewed: 2026-12-31
 ---
 
 # Runbook: the redacted PDF
@@ -85,18 +85,30 @@ space is inserted where pdfium itself emits none between two characters that
 sit far enough apart on a line; the inserted space has no character box, so
 nothing is drawn for it.
 
-A value is located **whole-word** in that positioned text. A line break acts
-as a word separator (each run of it becomes one such space), so the last
-word of a line is never glued to the first word of the next; a value's own
-words are matched with optional whitespace between them, so a value detected
-across a line break — carrying a literal break of its own — still matches.
-Matching otherwise follows the value's normalisation rule
-(pdf-redaction-match): case-insensitive for the casefold types (PERSON,
-ORGANIZATION, LOCATION, EMAIL), whitespace-insensitive for POSTCODE, and
-exact for every other type.
+A value is located **whole-word** in that positioned text, in every form its
+token stands for (`locate_patterns.py`, box-every-spelling). The store keeps
+the first spelling of a token, from whichever document came first, so the page
+can have another one. Matching follows the type's normalisation rule:
+
+- casefold types (PERSON, ORGANIZATION, LOCATION, EMAIL): any case;
+- POSTCODE: any whitespace;
+- a date: every numeric format that normalises to the same day (`5-6-2022`,
+  `05/06/2022`, `2022-06-05`, `20220605`);
+- every other type: exact. An accent matches composed or decomposed.
+
+Line breaks and page breaks act as a word separator, and a value's words match
+with optional whitespace between them. So a value over two lines or two pages
+is found, with a box on each. Every match is painted, also one the detector did
+not replace, such as the same date in another format.
+
+A value can have another token inside it, when an entity was detected around
+one the deterministic layer had already placed. That part gets its own box
+under its own token (its label is the token itself), so a reveal of the outer
+type does not show it.
 
 The count check: a token's count in the anonymised text must be at most the
 whole-word match count of its value in the positioned text. When it is not,
+or when the token's mapping or key is gone (0 located),
 the run writes a `value-not-located` audit record (the PII type and the two
 counts, never the value) and persists no box map — a partly-redacted PDF is
 never produced. The endpoint then answers 409 until a later run (after a
@@ -142,7 +154,8 @@ now makes that unnecessary, since the fix itself changes the cache key.
 
 The render refuses a box with no surface (`DegenerateBoxError`); the two
 PDF endpoints answer 409 `"box map unusable ..."` until `reanonymize`
-rebuilds the box map with real boxes. A redacted PDF that hides nothing is
+rebuilds the box map with real boxes. A few documents have glyphs that pdfium
+gives no usable height at all, tight or loose; they keep answering 409. A redacted PDF that hides nothing is
 never served.
 
 ## How it is built
