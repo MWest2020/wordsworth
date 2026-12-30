@@ -24,6 +24,8 @@ from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import padding, rsa
 
+from .caller_kinds import is_address
+
 JWT_HEADER = "cf-access-jwt-assertion"          # Cloudflare Access: signed assertion
 BEARER_HEADER = "authorization"                 # oauth2-proxy, e.g. Keycloak
 BEARER_PREFIX = "Bearer "
@@ -208,6 +210,10 @@ def _email_from_body(body: dict, verifier: Verifier) -> str:
     if not isinstance(email, str) or not email.strip():
         # A non-string would flow into the caller label and the audit trail.
         raise AccessError("assertion names no usable email")
+    if not is_address(email):
+        # The lists hold key labels too: `console` in this claim would be the
+        # console key's caller (#530). The value stays out of the message.
+        raise AccessError("assertion's email is not an address")
     if verifier.require_email_verified and body.get("email_verified") is not True:
         # Literal `true` only: the string "true" and the int 1 are not the
         # boolean the claim promises, and an absent claim is the same refusal

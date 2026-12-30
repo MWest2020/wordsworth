@@ -442,6 +442,8 @@ def create_app(
     identity = None
     if verifier is not None:
         from .access_identity import Identity
+        from .caller_kinds import refuse_address_labels
+        refuse_address_labels(keys)
         identity = Identity(verifier)
     if keys or identity is not None:
         app.add_middleware(

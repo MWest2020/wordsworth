@@ -21,6 +21,8 @@ WORDSWORTH_API_KEYS="acceptance:sk_live_aaaaaaaa,mark:sk_live_bbbbbbbb"
 
 - `label` is the caller identity recorded in the audit; `key` is the secret the
   caller sends.
+- With an identity provider in front, a label may not look like an address: the
+  API refuses to start (see [access-identity](access-identity.md)).
 - Callers then send the header `X-API-Key: sk_live_aaaaaaaa` on every request
   except `/health` and `/metrics` (which stay open for probes).
 - A missing or unknown key returns **401**. Keys are never logged.
