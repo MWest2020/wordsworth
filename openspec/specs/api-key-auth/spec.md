@@ -189,9 +189,8 @@ unchanged. A caller on the list SHALL get the answers he got before.
 A caller without corpus read SHALL be refused before the route looks anything
 up or validates the path and the query, so that the answer is the same 403 for
 an id that exists and one that does not, and for a complete and an incomplete
-request. One answer MAY come first: a request body that is not well-formed
-JSON is answered 422 to any caller, before the check, because the body is
-parsed before the caller is judged. That answer SHALL NOT depend on the corpus.
+request. This SHALL hold for the request body too: a body that is malformed
+is answered 403 to that caller like any other, because it is not read.
 
 #### Scenario: An unknown document is refused, not reported
 
@@ -210,7 +209,12 @@ parsed before the caller is judged. That answer SHALL NOT depend on the corpus.
 
 - **WHEN** that caller sends `PATCH /topics/{id}` with a body that is not JSON,
   for an id that exists and for one that does not
-- **THEN** both answer 422 with the same body, and nothing is changed
+- **THEN** both answer 403 with the same body, and nothing is changed
+
+#### Scenario: A reader still hears what is wrong
+
+- **WHEN** a caller on the corpus-read list sends the same request
+- **THEN** the answer is 422
 
 ### Requirement: Every route has a recorded access decision
 
@@ -362,10 +366,20 @@ It SHALL still start, and SHALL answer as before.
 
 ### Requirement: An upload is refused before it is read
 
-A caller who may not ingest SHALL be refused by `POST /ingest` before the
-request body is read or parsed, so that the upload of a refused caller is not
-spooled, validated or processed. A missing or unknown key SHALL still be
+A caller who is refused for who he is, by corpus read, by the grant-issue right
+or by the delete right, SHALL be refused before the request body is read or
+parsed, on every writing route of the API and the console, so that what a
+refused caller sends is not received into memory, spooled, validated or
+processed. This covers uploads (`POST /ingest`, `POST /datasets/pseudonymize`),
+JSON bodies and console forms alike. A missing or unknown key SHALL still be
 answered 401, as before.
+
+Three writing routes are decided by what the body holds, and SHALL be the only
+ones that read it first: the console's login form, whose body is the key, and
+the two reveal routes, whose body names the grant.
+
+The test suite SHALL fail when a writing route the inventory records as
+refusing a caller reads the body of a caller it refuses.
 
 #### Scenario: The upload of a refused caller is not read
 
@@ -378,3 +392,65 @@ answered 401, as before.
 - **WHEN** authentication is configured and a request to `POST /ingest`
   carries no key and no verified identity
 - **THEN** the answer is 401, as before
+
+#### Scenario: A refused dataset is not read
+
+- **WHEN** an authenticated caller who may not issue grants, a corpus reader
+  included, sends a CSV to `POST /datasets/pseudonymize`
+- **THEN** the answer is 403 and no part of the request body was read
+
+#### Scenario: A refused form or JSON body is not read
+
+- **WHEN** an authenticated caller on no list sends a multipart body or a
+  malformed JSON body to any other writing route that refuses him, such as
+  `POST /console/topics`, `POST /console/roles`, `POST /grants` or
+  `PUT /roles/{name}/types`
+- **THEN** the answer is 403 and no part of the request body was read
+
+#### Scenario: A new writing route that reads first fails the suite
+
+- **WHEN** a writing route is added whose gate is checked after the body is
+  parsed, and it is recorded in the inventory
+- **THEN** the test suite fails and names the route
+
+### Requirement: A key label and an address never name the same caller
+
+A caller from an API key is named by the key's label and a caller from a signed
+assertion by its address, and both are matched against the same label lists and
+grant recipients. The two kinds SHALL NOT be able to bear the same name.
+
+An assertion SHALL name a caller only when its `email` claim has the shape of
+an address: one `@` with a non-empty part on both sides, and no whitespace,
+control character or comma. Any other value SHALL yield no caller and no
+groups, as a wrong signature does, for every kind of issuer. A caller who also
+presents a valid key SHALL still be that key's caller.
+
+Where an identity provider is configured, the application SHALL refuse to start
+when a configured key label has the shape of an address, and SHALL name the
+label and never the key. Where none is configured, key labels SHALL be accepted
+as before.
+
+#### Scenario: A token that names a key label is nobody
+
+- **WHEN** a correctly signed, verified token for this application carries the
+  `email` claim `console`, and `console` is a key label on the corpus-read list
+  and the issuer list
+- **THEN** the request has no caller: 401 for a program, the login page for a
+  browser
+
+#### Scenario: A person on the list is unaffected
+
+- **WHEN** the same token carries an address that is on the list
+- **THEN** the caller is that address and is answered as before
+
+#### Scenario: A key labelled as an address beside a provider
+
+- **WHEN** the application starts with an identity provider and a key labelled
+  `mark@westerweel.work`
+- **THEN** it refuses to start with an error that names the label and not the
+  key
+
+#### Scenario: A key labelled as an address without a provider
+
+- **WHEN** the application starts with that key and no identity provider
+- **THEN** it starts, and the key's caller is that label

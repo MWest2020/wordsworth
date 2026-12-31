@@ -26,5 +26,10 @@ Callers as in `api-corpus-read-gate`: `lezer` (on the read list), `uitgever`
 ## 3. Verify
 - [x] 3.1 A real server on localhost answers 403 to a large upload of which only
       the first bytes were sent.
-- [ ] 3.2 In production after the digest bump: a key on no list gets 403 for an
+- [x] 3.2 In production after the digest bump: a key on no list gets 403 for an
       incomplete `POST /datasets/pseudonymize` and `POST /console/topics`.
+      31 Dec 2026 (CET), homelab#189, on both pods, key `test`, about 1 kB sent
+      of an announced 200 MB: 403 at once on both routes. Just before the
+      deploy the same probe on the old image got no answer within 8 s on
+      `/console/topics`, and already a 403 on `/datasets/pseudonymize`, which
+      had its gate first (`GateFirst`) in that image.

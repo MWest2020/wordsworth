@@ -20,5 +20,12 @@
 
 ## 3. Verify
 - [x] 3.1 No key label in production looks like an address: 0 of 3.
-- [ ] 3.2 In production after the digest bump: the pod starts, the `cli` key
-      reads, and Mark's own login still opens the console.
+- [x] 3.2 In production after the digest bump: the pod starts and the `cli` key
+      reads. 31 Dec 2026 (CET), homelab#189: both pods ready without restarts;
+      `cli` gets 200 on `GET /search` on each. The labels were read again just
+      before the merge (`test`, `console`, `cli`): none is an address. The
+      console answers as before: login page 200, a wrong key 401, the `console`
+      key logs in and opens it, the public address redirects to Keycloak.
+- [ ] 3.3 Mark's own login still opens the console. Only he can check this; it
+      was part of 3.2 and is archived open, tracked in the roadmap item on
+      corpus readers.
