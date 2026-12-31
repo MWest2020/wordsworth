@@ -16,10 +16,11 @@ from __future__ import annotations
 
 import io
 
-import pypdfium2 as pdfium
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.utils import ImageReader
 from reportlab.pdfgen import canvas
+
+from ..pdfium_lock import locked_pdf, page_image
 
 _MARGIN_X = 50
 _TOP_Y = 812
@@ -79,17 +80,12 @@ def render_source_pdf(title: str, page_docs: list) -> bytes:
 
 
 def _rasterize(source_bytes: bytes, index: int):
-    pdf = pdfium.PdfDocument(source_bytes)
-    try:
+    with locked_pdf(source_bytes) as pdf:
         page = pdf[index]
         try:
-            bitmap = page.render(scale=_SCAN_DPI / 72)
-            image = bitmap.to_pil().convert("RGB")
-            return image, page.get_size()
+            return page_image(page, _SCAN_DPI / 72), page.get_size()
         finally:
             page.close()
-    finally:
-        pdf.close()
 
 
 def render_final_pdf(title: str, page_docs: list, source_bytes: bytes,

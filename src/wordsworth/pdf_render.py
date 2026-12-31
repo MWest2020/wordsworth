@@ -15,7 +15,6 @@ from __future__ import annotations
 import io
 from collections import defaultdict
 
-import pypdfium2 as pdfium
 from PIL import ImageDraw
 from reportlab.lib.utils import ImageReader
 from reportlab.pdfgen import canvas
@@ -23,6 +22,7 @@ from reportlab.pdfgen import canvas
 from .pdf_boxes import Box, Rect
 from .pdf_labels import draw_labels
 from .pdf_text import char_box
+from .pdfium_lock import PDFIUM_LOCK, page_image, shared_pdf
 
 # A box thinner or narrower than this hides nothing at any useful zoom.
 _MIN_BOX_PT = 0.5
@@ -159,32 +159,33 @@ def render(pdf_bytes: bytes, boxes: list[Box], labels: dict[str, str]) -> bytes:
     (the reveal use)."""
     _check_boxes(boxes)  # fail closed: never a "redacted" PDF that hides nothing
     grouped = _by_page(boxes)
-    pdf = pdfium.PdfDocument(pdf_bytes)
-    try:
+    with shared_pdf(pdf_bytes) as pdf:
         buf = io.BytesIO()
         c = canvas.Canvas(buf)
         c.setAuthor("")
         c.setTitle("")
         c.setSubject("")
         c.setCreator("wordsworth")
-        for i in range(len(pdf)):
-            page = pdf[i]
-            width, height = page.get_size()
+        with PDFIUM_LOCK:
+            pages = len(pdf)
+        for i in range(pages):
             page_boxes = grouped.get(i, [])
-            bitmap = page.render(scale=_SCALE)
-            image = bitmap.to_pil().convert("RGB")
+            with PDFIUM_LOCK:
+                page = pdf[i]
+                width, height = page.get_size()
+                image = page_image(page, _SCALE)
+            # Painting and encoding need no pdfium: others get their turn.
             _paint(image, page_boxes, height)
             c.setPageSize((width, height))
             c.drawImage(_encode(image), 0, 0, width=width, height=height)
-            textpage = page.get_textpage()
-            try:
-                _draw_invisible_layer(c, textpage, page_boxes)
-            finally:
-                textpage.close()
+            with PDFIUM_LOCK:
+                textpage = page.get_textpage()
+                try:
+                    _draw_invisible_layer(c, textpage, page_boxes)
+                finally:
+                    textpage.close()
+                    page.close()
             draw_labels(c, page_boxes, labels)
             c.showPage()
-            page.close()
         c.save()
         return buf.getvalue()
-    finally:
-        pdf.close()

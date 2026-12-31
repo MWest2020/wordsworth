@@ -22,7 +22,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-import pypdfium2 as pdfium
+from .pdfium_lock import locked_pdf
 
 #: Recorded on the anonymize/reanonymize audit record and compared by the
 #: backfill (reversible-backfill.md) against documents processed before this
@@ -114,8 +114,7 @@ def page_text(textpage) -> str:
 def positioned_text(pdf_bytes: bytes) -> str:
     """The document's text, pages joined by a newline, exactly as every other
     PDF-reading step in wordsworth sees it. ``text_source`` is ``pdfium-v1``."""
-    pdf = pdfium.PdfDocument(pdf_bytes)
-    try:
+    with locked_pdf(pdf_bytes) as pdf:
         pages = []
         for i in range(len(pdf)):
             page = pdf[i]
@@ -126,5 +125,3 @@ def positioned_text(pdf_bytes: bytes) -> str:
                 textpage.close()
                 page.close()
         return "\n".join(pages)
-    finally:
-        pdf.close()

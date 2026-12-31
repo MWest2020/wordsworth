@@ -9,9 +9,8 @@ from __future__ import annotations
 
 from typing import Any
 
-import pypdfium2 as pdfium
-
 from .pdf_text import page_text
+from .pdfium_lock import locked_pdf
 
 
 class ProfilingError(Exception):
@@ -20,8 +19,7 @@ class ProfilingError(Exception):
 
 def profile_pdf(data: bytes, threshold_chars_per_page: int) -> dict[str, Any]:
     try:
-        pdf = pdfium.PdfDocument(data)
-        try:
+        with locked_pdf(data) as pdf:
             pages = len(pdf)
             chars = 0
             for i in range(pages):
@@ -32,8 +30,6 @@ def profile_pdf(data: bytes, threshold_chars_per_page: int) -> dict[str, Any]:
                 finally:
                     textpage.close()
                     page.close()
-        finally:
-            pdf.close()
     except Exception as exc:  # pdfium raises a family of errors; all are hard fails
         raise ProfilingError(str(exc)) from exc
 

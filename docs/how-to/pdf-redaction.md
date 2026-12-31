@@ -174,6 +174,24 @@ an invisible text layer for everything that is *not* redacted, so search and
 copy keep working for the rest of the page. Nothing is copied from the source
 document: no metadata, no annotations, no outline.
 
+### One PDF at a time per process
+
+pdfium is not thread-safe, not even for two different documents: on
+2026-12-31 two PDF requests at once made an API worker die with SIGSEGV
+(#671). Every call into pdfium now runs under one lock per process
+(`pdfium_lock.py`, change `one-pdf-at-a-time`). That covers profiling, text
+extraction, the box map, the render, and ocrmypdf's rasterising in OCR
+recovery.
+
+In use this means that a second PDF request on the same worker waits its turn
+instead of running alongside. Text extraction and the box map keep the lock for
+one document, a render for one step on one page. Each gunicorn worker has its
+own pdfium and its own lock, so two workers still render at the same time.
+
+New code that reads a PDF uses `locked_pdf` and never imports pypdfium2 itself;
+`tests/test_pdfium_lock.py` fails otherwise. `python tests/pdfium_hammer.py
+--no-lock` shows the crash.
+
 ### The label on a box
 
 The label is white Helvetica on the black box (`pdf_labels.py`), sized to the

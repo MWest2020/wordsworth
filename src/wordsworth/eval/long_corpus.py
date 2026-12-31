@@ -16,9 +16,8 @@ from __future__ import annotations
 import random
 from dataclasses import dataclass, field
 
-import pypdfium2 as pdfium
-
 from ..pdf_text import page_text
+from ..pdfium_lock import locked_pdf
 from .long_corpus_parts import (build_cover, build_email_thread, build_letter,
                                 build_minutes, build_table, build_toc)
 from .long_corpus_pdf import render_final_pdf, render_source_pdf
@@ -100,8 +99,7 @@ def _choose_scanned(pages: int, answer_page: int, fraction: float,
 
 def _extract_gold(doc_id: str, page_docs: list[Document], source_bytes: bytes,
                   scanned_pages: list[int]) -> tuple[list[PageGold], list[PageGold]]:
-    pdf = pdfium.PdfDocument(source_bytes)
-    try:
+    with locked_pdf(source_bytes) as pdf:
         texts = []
         for i in range(len(pdf)):
             page = pdf[i]
@@ -111,8 +109,6 @@ def _extract_gold(doc_id: str, page_docs: list[Document], source_bytes: bytes,
             finally:
                 tp.close()
                 page.close()
-    finally:
-        pdf.close()
 
     width = _page_width(len(page_docs))
     gold: list[PageGold] = []

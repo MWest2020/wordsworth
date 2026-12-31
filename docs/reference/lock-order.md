@@ -1,6 +1,6 @@
 ---
 status: current
-last_reviewed: 2026-12-22
+last_reviewed: 2026-12-31
 ---
 
 # Lock order
@@ -46,6 +46,15 @@ therefore wait on the row lock, not on each other's audit write: the second
 waits for the first's commit, then finds every row already revoked and
 writes no event, so the stream holds exactly one `grant_revoked` per grant,
 never two.
+
+### The pdfium lock, inside one process
+
+`pdfium_lock.PDFIUM_LOCK` is not a database lock: it keeps the threads of one
+process out of pdfium at the same time (#671). It comes last. A transaction may
+wait for it while holding any lock above; the box map and `reveal.pdf` do so
+under the chain lock (4771). The reverse never happens: code that holds it makes
+no database, store or network call, so there is no circle. The wait under the
+chain lock is why a render gives the lock back between pages.
 
 ## What follows from it
 
