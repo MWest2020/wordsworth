@@ -69,7 +69,7 @@ or corpus metadata, or changes what a reader sees:
   reader then sees, and uses OCR, NER and embedding time);
 - every console page that shows the corpus, `/console/combinations` included,
   except `/console/documents/{id}` (the same `document-read` carve-out as the
-  redacted PDF) and `/console/gedeeld`, which any logged-in caller opens to
+  anonymised PDF) and `/console/gedeeld`, which any logged-in caller opens to
   see only the documents shared with him.
 
 On the API routes the check is declared on the route, so it runs **before**

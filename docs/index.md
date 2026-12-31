@@ -13,6 +13,14 @@ follows the handbook docs contract; the project overview lives in the
 **Status:** proof-of-concept, under construction. Design and delta specs live
 under `openspec/`.
 
+## Wording
+
+The word "lakken" (or "gelakt") is never used: wordsworth anonymises, by
+default through OpenAnonymiser/Presidio. In Dutch write "anonimiseren" /
+"geanonimiseerd"; in English "anonymise" / "anonymised", not "redacted".
+Paths, routes and code identifiers such as `redacted.pdf` are API contracts
+and keep their names.
+
 ## Sections
 
 - [reference/](reference/architecture.md) — facts: pipeline architecture,
@@ -76,7 +84,7 @@ under `openspec/`.
     `lists_hash` in audit, the feedback endpoint.
   - [dataset pseudonymisation](how-to/dataset-pseudonymisation.md) — CSV
     column path: profiles, per-attribute/per-record, NEN 7524-style output.
-  - [pdf-redaction](how-to/pdf-redaction.md) — the redacted/reveal PDF
+  - [pdf-redaction](how-to/pdf-redaction.md) — the anonymised/reveal PDF
     endpoints, the `stale`/`value-not-located` responses, how it is built.
   - [`/ask` over passages](how-to/ask-passages-and-rerank.md) — passage
     sources, a local reranker and whole small dossiers; all off by default.

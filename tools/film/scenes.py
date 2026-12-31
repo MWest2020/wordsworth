@@ -113,7 +113,7 @@ SCENES = [
     {"key": "bewijs", "title": "Bewijs: een pilot op een echte Woo-publicatie", "body": [
         (None, '<div class="stats">'),
         ("pilot-docs", '<div class="stat" data-at="pilot-docs"><b>{documents}</b><span>documenten ingelezen</span></div>'),
-        ("pilot-redacted", '<div class="stat" data-at="pilot-redacted"><b>{box_maps}</b><span>met gelakte pdf</span></div>'),
+        ("pilot-redacted", '<div class="stat" data-at="pilot-redacted"><b>{box_maps}</b><span>met geanonimiseerde pdf</span></div>'),
         ("pilot-ranking", '<div class="stat" data-at="pilot-ranking"><b>{q_top2} / {q_total}</b><span>zoekvragen in de top 2</span></div>'),
         ("pilot-sample", '<div class="stat" data-at="pilot-sample"><b>{sample_clean} / {sample_n}</b><span>steekproef zonder achtergebleven persoonsgegeven</span></div>'),
         (None, '</div>'),

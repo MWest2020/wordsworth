@@ -26,8 +26,8 @@ still passes a plain store, so nothing changes live yet.
    the OCR engine. Its *output* write (the OCR'd text-layer PDF, under its
    own content-addressed key) stays a plain `store.put` until
    `originals-ocr-sealed` seals that too.
-4. The redacted PDF route (`GET /documents/{id}/redacted.pdf`) — fetches the
-   source page to render over when the redacted cache misses.
+4. The anonymised PDF route (`GET /documents/{id}/redacted.pdf`) — fetches the
+   source page to render over when the anonymised cache misses.
 5. The reveal PDF route (`POST /documents/{id}/reveal.pdf`) — fetches the
    source page to render the granted types in clear.
 
@@ -41,7 +41,7 @@ this reason.
 Not every `store` call in these code paths is a read of an *original*, so
 not every one moves:
 
-- the redacted-PDF cache read/write (`api.py`, around the redacted-PDF
+- the anonymised-PDF cache read/write (`api.py`, around the anonymised-PDF
   route) — the cache holds a rendered PDF, not an original;
 - the audit exports;
 - deletion;

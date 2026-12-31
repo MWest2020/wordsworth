@@ -44,7 +44,7 @@ five readers of an original call `read_original` — see
 
 `OriginalsStore` now also satisfies the `ObjectStore` protocol, so it can go
 anywhere a plain `store` goes today, for objects that are not originals
-(the redacted-PDF cache, deletion, audit exports):
+(the anonymised-PDF cache, deletion, audit exports):
 
 - `put`, `delete`, `exists`, `get_raw` and `iter_objects` delegate to the
   underlying store (`.objects`).

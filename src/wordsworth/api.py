@@ -710,11 +710,11 @@ def create_app(
         if store is not None:
 
             @app.get("/documents/{document_id}/redacted.pdf",
-                     summary="Redacted PDF: layout intact, PII gone from "
+                     summary="Anonymised PDF: layout intact, PII gone from "
                              "pixels and text",
                      tags=["read"], dependencies=[Depends(gates.document_read)])
             def redacted_pdf(document_id: UUID) -> Response:
-                """The document's redacted PDF — rasterised, boxes painted
+                """The document's anonymised PDF — rasterised, boxes painted
                 over every detected value, a typed label on each box, cached
                 under ``redacted/<doc>/<render_version>/<boxmap_hash>``. 409 if
                 there is no box map yet (reversible mode only; `reanonymize`
@@ -787,7 +787,7 @@ def create_app(
                  summary="Document metadata (state, timing, PII counts, trail)",
                  tags=["read"], dependencies=[Depends(gates.corpus_read)])
         def document_meta(document_id: UUID) -> dict:
-            """State, total + per-step processing duration, PII redaction counts,
+            """State, total + per-step processing duration, PII anonymisation counts,
             page/byte metrics and the audit-step trail — all derived from the
             append-only audit chain."""
             with session_factory() as session:
@@ -1526,7 +1526,7 @@ def create_app(
         if store is not None:
 
             @app.post("/documents/{document_id}/reveal.pdf", tags=["write"],
-                      summary="Reveal a document's redacted PDF, gated per "
+                      summary="Reveal a document's anonymised PDF, gated per "
                               "type by a grant")
             def reveal_pdf(document_id: UUID, body: RevealRequest,
                            request: Request) -> Response:
@@ -2014,7 +2014,7 @@ def _indexed_texts(
 
 def _document_meta(session: Session, document_id: UUID) -> dict | None:
     """Per-document metadata derived from the append-only audit chain: current
-    state, total + per-step processing duration, PII redaction counts (the
+    state, total + per-step processing duration, PII anonymisation counts (the
     anonymize step), page/byte metrics, and the ordered step trail. Returns None
     when the document has no audit records."""
     records = session.execute(

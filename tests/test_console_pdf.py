@@ -74,7 +74,7 @@ def test_the_page_links_the_redacted_pdf_when_there_is_a_box_map(session_factory
     doc_id = _seed(session_factory, lists_hash=console_pdf.current_lists_hash())
     page = _client(session_factory, store=mem_store).get(f"/console/documents/{doc_id}").text
     assert f'href="/documents/{doc_id}/redacted.pdf"' in page
-    assert "Gelakte PDF" in page and "data-pdf-reason" not in page
+    assert "Geanonimiseerde PDF" in page and "data-pdf-reason" not in page
 
 
 def test_the_page_says_why_not_without_a_box_map(session_factory, mem_store):

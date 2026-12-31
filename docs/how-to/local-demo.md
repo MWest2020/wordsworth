@@ -10,7 +10,7 @@ letters, with no OpenSearch, Ollama, OpenBao, S3 or OpenAnonymiser anywhere. It
 is for looking at a console page as a browser sees it, and for rehearsing the
 demo script, without the cluster.
 
-It proves **page behaviour**: what the console, the redacted PDF and a reveal do
+It proves **page behaviour**: what the console, the anonymised PDF and a reveal do
 with the data the pipeline produced. It does **not** prove detection quality or
 ranking quality: the detector only knows the values the seed wrote, and the
 embedder is a hash of the words. A good-looking result list here says nothing
@@ -51,7 +51,7 @@ ignored. Run it from a clean shell anyway.
 |---|---|
 | Postgres, schema (`init_schema`), audit trail, dossiers, topics, grants, key vault, mapping store, box maps | real, in your database |
 | Pipeline: `ingest`, `process`, `delete_document`, `supersede`, `topics.compute`, `issue_grant` | real: every row was written by the function production calls |
-| Redacted PDF and reveal PDF (pypdfium2 + reportlab) | real |
+| Anonymised PDF and reveal PDF (pypdfium2 + reportlab) | real |
 | Console, API, login, the corpus-read and grant-issue checks | real `create_app`, reversible mode |
 | Search index | `InMemoryIndex` (term overlap + cosine), in the process |
 | Embeddings | `DeterministicEmbedder` (a hash of the words) |
@@ -59,7 +59,7 @@ ignored. Run it from a clean shell anyway.
 | Object store (originals) | `InMemoryObjectStore`, in the process |
 | OpenBao transit key | `FakeTransit`: a fixed KEK published in the source, so anything wrapped under it is readable by anyone. The data keys are real and wrapped under it in the Postgres key vault. Acceptable only for synthetic data in a demo database. |
 | Entity detection (names, addresses) | a list of the values the seed wrote; BSN, IBAN, e-mail and postcode go through the real deterministic detectors |
-| `POST /ingest`, `/reprocess`, `/datasets/…` | refused with 403 before any route runs, for every caller: the stand-in detector knows only seeded names, so a real document would reach the index unredacted, and anything pseudonymised would sit under the public test KEK. No row, no stored original and no mapping is created. The demo reads and reveals; grants, roles, topic names and deletes still work, as steps of the demo script. |
+| `POST /ingest`, `/reprocess`, `/datasets/…` | refused with 403 before any route runs, for every caller: the stand-in detector knows only seeded names, so a real document would reach the index unanonymised, and anything pseudonymised would sit under the public test KEK. No row, no stored original and no mapping is created. The demo reads and reveals; grants, roles, topic names and deletes still work, as steps of the demo script. |
 
 Because the index and the object store live in the process, a restart loses
 them while the database keeps its rows. A dossier whose searches find nothing
@@ -94,7 +94,7 @@ and the console's combinations. The 403 comes before any lookup, so
 documents exist. `gast` also gets 403 on `GET /grants/<id>` and on the issuer
 routes (roles, grants, deletes). What `gast` keeps: `/health`, `/metrics`, the
 login and logout pages, `/openapi.json` and `/docs` -- and, once `mark` issues
-`gast` a document-scoped grant, that one document's redacted PDF and console
+`gast` a document-scoped grant, that one document's anonymised PDF and console
 page too (see "A share for gast" below). What `gast` never gets from a share
 alone: search, the document list, dossier pages, topics, feedback, the export
 ZIP and `GET /documents/{id}/anonymized` -- those stay behind the corpus-read

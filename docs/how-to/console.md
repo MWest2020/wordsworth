@@ -362,7 +362,7 @@ state, topic and feedback routes too, not only the full text, and
 [api-auth](api-auth.md#effect) for every route.
 
 One pair of routes is carved out of that rule (`share-recipient-read`): the
-redacted PDF and `/console/documents/{id}` also open to the recipient of an
+anonymised PDF and `/console/documents/{id}` also open to the recipient of an
 active, document-scoped grant on that one document, narrower than what a
 reader sees (above). `/console/gedeeld` opens to any logged-in caller and
 carries no gate at all — it lists only the caller's own shares. No other

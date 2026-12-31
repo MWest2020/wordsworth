@@ -86,7 +86,7 @@ def main(argv: list[str] | None = None, *, session_factory=None, store=None,
     ap = argparse.ArgumentParser(
         prog="wordsworth-delete",
         description="Remove a document's content: the stored object, its "
-                    "text, its cached redacted PDFs and box map, its "
+                    "text, its cached anonymised PDFs and box map, its "
                     "pseudonyms, its mappings, its index entry and its "
                     "grants. The documents row and its audit trail stay. "
                     "With --dossier, remove a dossier instead: its "
