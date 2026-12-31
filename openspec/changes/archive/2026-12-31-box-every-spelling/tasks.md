@@ -15,5 +15,7 @@
 
 ## 3. Verify
 - [x] 3.1 Dry run in the pod over the 408 indexed documents (design.md).
-- [ ] 3.2 After the deploy and Mark's word: reprocess the documents without a
+- [x] 3.2 After the deploy and Mark's word: reprocess the documents without a
       map and the two with a visible date; counts on #259.
+      31 Dec 2026, homelab#192: 51 of 51 re-anonymised (2, then 49), 0 skipped,
+      0 retryable, 0 failed, no problems; no token count changed.
