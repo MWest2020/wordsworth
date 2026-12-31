@@ -35,7 +35,7 @@ One linear pipeline, with a read surface beside it:
   deterministic detectors run in-process; entity PII (names, places,
   organisations) comes from the OpenAnonymiser service over HTTP, so no
   torch/spaCy/GLiNER lives in wordsworth itself. Service unreachable is a **hard
-  failure** — never an un-redacted document passing through.
+  failure** — never an un-anonymised document passing through.
 - **The audit trail IS the state machine.** There is no workflow engine: every
   step transition is an append-only, hash-chained audit record, and
   `documents.current_state` is derived from the most recent one rather than

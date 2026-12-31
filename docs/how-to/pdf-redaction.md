@@ -3,13 +3,13 @@ status: draft
 last_reviewed: 2026-12-31
 ---
 
-# Runbook: the redacted PDF
+# Runbook: the anonymised PDF
 
 `GET /documents/{id}/redacted.pdf` and `POST /documents/{id}/reveal.pdf`
 return the document as a PDF with layout, images and pages intact, but with
 every detected value removed from the page — not just covered — and a typed
 label (`[PERSOON 1]`) painted on its box. ADR-0005 D11 is amended narrowly for
-this: a redacted rendering of the source PDF is a core output; other formats
+this: an anonymised rendering of the source PDF is a core output; other formats
 (docx and the like) stay out.
 
 `redacted.pdf` is open to a caller on the corpus-read list, and also to the
@@ -25,7 +25,7 @@ document's own pseudonyms to locate them in the PDF, so a document anonymised
 with the irreversible driver — which keeps no mapping — has nothing to locate
 and never gets a box map. `GET .../redacted.pdf` then answers 409.
 
-## Get the redacted PDF
+## Get the anonymised PDF
 
 ```sh
 curl $API/documents/<doc>/redacted.pdf -o redacted.pdf
@@ -44,9 +44,9 @@ Responses:
 
 | Status | Meaning |
 |---|---|
-| 200 | the redacted PDF |
+| 200 | the anonymised PDF |
 | 404 | unknown document |
-| 410 `"document deleted"` | the document is deleted — checked before the cache; the deletion removed its renders and box map ([deleting documents](deleting-documents.md#the-redacted-pdf-of-a-deleted-document)) |
+| 410 `"document deleted"` | the document is deleted — checked before the cache; the deletion removed its renders and box map ([deleting documents](deleting-documents.md#the-anonymised-pdf-of-a-deleted-document)) |
 | 409 `"no box map yet..."` | not processed in reversible mode, or the last run hit `value-not-located` |
 | 409 `"stale"` | the current detection lists differ from the ones the box map was made under |
 | 409 `"document is superseded by ..."` | a retired copy; fetch the survivor named in the message (same as `reveal.pdf`) |
@@ -110,7 +110,7 @@ The count check: a token's count in the anonymised text must be at most the
 whole-word match count of its value in the positioned text. When it is not,
 or when the token's mapping or key is gone (0 located),
 the run writes a `value-not-located` audit record (the PII type and the two
-counts, never the value) and persists no box map — a partly-redacted PDF is
+counts, never the value) and persists no box map — a partly-anonymised PDF is
 never produced. The endpoint then answers 409 until a later run (after a
 text/lists change) locates it. `POST /reprocess` (see
 [reversible backfill](reversible-backfill.md)) lists every `value-not-located`
@@ -148,14 +148,14 @@ Every box comes from `pdf_text.char_box`: pdfium's tight character box, or
 its loose box (the font's full bounds) when the tight one is degenerate.
 The Word-exported PDFs of the Gooise Meren Woo dossier report a tight box
 0.01 pt high for every character (2026-10-26). Box maps built from those
-covered nothing, and the first "redacted" PDFs showed every name; those
+covered nothing, and the first "anonymised" PDFs showed every name; those
 cached renders were deleted by hand the same day — bumping `render_version`
 now makes that unnecessary, since the fix itself changes the cache key.
 
 The render refuses a box with no surface (`DegenerateBoxError`); the two
 PDF endpoints answer 409 `"box map unusable ..."` until `reanonymize`
 rebuilds the box map with real boxes. A few documents have glyphs that pdfium
-gives no usable height at all, tight or loose; they keep answering 409. A redacted PDF that hides nothing is
+gives no usable height at all, tight or loose; they keep answering 409. An anonymised PDF that hides nothing is
 never served.
 
 ## How it is built
@@ -167,10 +167,10 @@ scratch with reportlab — flate, reportlab's default, barely shrinks a 300 dpi
 page raster and one document came out at 151 MB under it; JPEG keeps a page
 under the 1 MB/page budget `tests/test_pdf_render.py::test_page_size_is_bounded`
 enforces. Encoding happens after the boxes are painted, so the codec never
-sees anything but the box colour under a redaction. The PDF then carries
+sees anything but the box colour under an anonymisation box. The PDF then carries
 vector `[PERSOON 1]`-style labels on the boxes (`legible.to_legible`'s
 numbering — the same as `?view=legible` on `/documents/{id}/anonymized`) plus
-an invisible text layer for everything that is *not* redacted, so search and
+an invisible text layer for everything that is *not* anonymised, so search and
 copy keep working for the rest of the page. Nothing is copied from the source
 document: no metadata, no annotations, no outline.
 
@@ -208,19 +208,19 @@ Search found `[PERSOON 1]`, the eye found a black box. The layer now ends by
 setting the mode back, and `tests/test_pdf_labels.py` looks at the pixels of
 each box at 96 dpi (a browser's 100%) rather than at the text layer, which is
 the check that would have caught it. `RENDER_VERSION` is part of the cache key
-of a redacted PDF, so renders cached under version 1 are not served again: the
+of an anonymised PDF, so renders cached under version 1 are not served again: the
 first request after the upgrade renders anew.
 
 Scanned documents use the existing OCR text layer
 (`object_key` repointed by the OCR recovery step) — there is no separate OCR
-path for redaction.
+path for anonymisation.
 
 ## In the console
 
 The console document page (`/console/documents/{id}`) links both views
 (change `console-pdf-views`); it embeds no viewer, the browser opens the PDF.
 
-- **Gelakte PDF** links `GET /documents/{id}/redacted.pdf` when the document
+- **Geanonimiseerde PDF** links `GET /documents/{id}/redacted.pdf` when the document
   has a box map made under the current detection lists. Otherwise the page
   says why not: no box map yet, or a stale one. The page and the route make
   that check in one function, `pdf_redaction.box_map_status`, so they cannot
@@ -244,7 +244,7 @@ see above) and an unreachable key service for the encrypted original
 for 401/403, "Niet gelukt" for anything else.
 
 Both requests go to the API routes above with the console cookie: the
-redacted PDF through `document-read` (the corpus-read list, or a grant in
+anonymised PDF through `document-read` (the corpus-read list, or a grant in
 force on this document), the reveal PDF through the grant's `authorize()` and
 its audit record (`view=pdf`). The console adds no authorisation code. The reveal PDF is rendered fresh on every call, answered
 with `Cache-Control: no-store`, and never written to the object store.

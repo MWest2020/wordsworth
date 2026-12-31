@@ -43,8 +43,8 @@ Write the output outside the repository. It holds document text.
 ## Annotation guidelines
 
 The gold records **which entities are in the text**, by type. It is not a
-redaction policy: an organisation name or a date is gold even though nobody
-would redact it. That keeps one file usable for both questions: recall on the
+anonymisation policy: an organisation name or a date is gold even though nobody
+would anonymise it. That keeps one file usable for both questions: recall on the
 types that are personal data, and overdetection (a detection where the gold
 has nothing, or a different type).
 
@@ -86,7 +86,7 @@ punctuation, titles (`de heer`, `mevrouw`) and roles.
   digit swaps. Not BIC codes.
 - **BSN**: nine-digit citizen service numbers. Not KvK, VAT or case numbers.
 
-Not labelled at all: URLs, KvK and VAT numbers, case and DSO numbers, redaction
+Not labelled at all: URLs, KvK and VAT numbers, case and DSO numbers, exemption-ground
 codes (`5.1.2e`).
 
 Three rules added after the second pass (meting 09), where the two

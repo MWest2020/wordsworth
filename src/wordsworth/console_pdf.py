@@ -35,12 +35,12 @@ DELETED = "deleted"
 REASONS = {
     NO_STORE: "PDF's zijn op deze installatie niet beschikbaar.",
     DELETED: "Dit document is verwijderd.",
-    NO_BOX_MAP: ("Nog geen boxmap voor dit document: de gelakte PDF bestaat "
+    NO_BOX_MAP: ("Nog geen boxmap voor dit document: de geanonimiseerde PDF bestaat "
                  "pas na pseudonimisering in omkeerbare modus (reanonymize "
                  "bouwt er een)."),
     STALE: ("De boxmap is verouderd: de detectielijsten zijn veranderd sinds "
             "hij is gemaakt. Reanonymize ververst hem; tot dan worden de "
-            "gelakte PDF en de onthulling als PDF niet aangeboden."),
+            "geanonimiseerde PDF en de onthulling als PDF niet aangeboden."),
 }
 
 

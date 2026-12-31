@@ -92,10 +92,10 @@ if (typeof document !== "undefined") (function () {
         // betrouwbare weg en staat er altijd.
         window.open(current, "_blank", "noopener");
         // De PDF zegt niet welke types de grant werkelijk toestond: wat niet
-        // mocht, blijft gelakt. Dus "gevraagd", niet "onthuld"; het spoor
+        // mocht, blijft geanonimiseerd. Dus "gevraagd", niet "onthuld"; het spoor
         // noemt wat er werkelijk uitkwam.
         say("PDF gemaakt. Gevraagd: " + types.join(", ") + " · wat de grant "
-            + "niet toestaat blijft gelakt · het auditspoor noemt wat er "
+            + "niet toestaat blijft geanonimiseerd · het auditspoor noemt wat er "
             + "onthuld is; herlaad om het te zien.", false, current);
       });
     }).catch(function (err) {

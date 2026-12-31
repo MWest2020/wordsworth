@@ -132,7 +132,7 @@ claims:
     pytest: [tests/test_pdf_render.py::test_pixels_under_the_box_are_the_box_colour,
              tests/test_pdf_render.py::test_name_and_bsn_gone_from_text_layer_pdfium]
     sentences:
-      - "De gelakte pdf houdt de opmaak; de waarden zijn echt van de pagina verwijderd."
+      - "De geanonimiseerde pdf houdt de opmaak; de waarden zijn echt van de pagina verwijderd."
   - id: reveal-pdf-api
     scene: delen
     pytest: [tests/test_reveal_pdf_api.py::test_granted_type_is_drawn_other_stays_labelled]
@@ -190,7 +190,7 @@ claims:
     scene: bewijs
     facts: "box_maps > 0"
     sentences:
-      - "Voor {box_maps} daarvan is er een gelakte pdf."
+      - "Voor {box_maps} daarvan is er een geanonimiseerde pdf."
   - id: pilot-ranking
     scene: bewijs
     cmd: "python3 tools/film/pilot_facts.py"

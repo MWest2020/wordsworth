@@ -68,7 +68,7 @@ and the state found (`deleted`).
 - The pre-existing corpus's original bytes must still be in the object store
   (they are, unless orphan-cleaned); the backfill reads from there.
 
-## Also backfills the redacted-PDF box map
+## Also backfills the anonymised-PDF box map
 
 Since `pdf-redaction`, `reanonymize` computes the box map (page, rect, token —
 never a value) right after re-deriving the text, whenever a key provider and

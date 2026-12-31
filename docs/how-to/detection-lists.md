@@ -198,7 +198,7 @@ de antwoorden bekend zijn, is elke regel een kwestie van vertrouwen.
 
 Where it applies: the reversible driver applies both lists after detection; the
 irreversible OpenAnonymiser driver applies the **deny** list only (the service
-redacts server-side, so an allow rule cannot un-redact). Suppressions are
+anonymises server-side, so an allow rule cannot de-anonymise). Suppressions are
 counted per type in the audit aggregates under `suppressed_by_list`.
 
 ## Feedback
@@ -260,7 +260,7 @@ in de pod die het verkeer bedient: een meting daar legde die pod om (OOM).
 Die run moest halverwege onderbroken worden. Zónder `only_outdated` had de
 vervolgrun de 200 afgeronde documenten overgedaan — dáárom bestaat de vlag.
 
-**De redacted PDF wordt stale.** `reanonymize` herbouwt ook de box map
+**De geanonimiseerde PDF wordt stale.** `reanonymize` herbouwt ook de box map
 (pdf-redaction); zolang dat niet is gebeurd, antwoordt
 `GET /documents/{id}/redacted.pdf` met 409 `stale` zodra de huidige lijsten
 afwijken van de lijsten waaronder die box map is gemaakt — ook als het

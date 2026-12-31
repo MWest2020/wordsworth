@@ -269,7 +269,7 @@ class OpenAnonymiserAnonymizer:
             # Hard error, no pass-through: the un-redacted text never leaves
             # this frame, and the raised error carries none of it.
             raise AnonymizationEngineError(
-                "OpenAnonymiser engine failed; refusing to emit un-redacted text"
+                "OpenAnonymiser engine failed; refusing to emit un-anonymised text"
             ) from exc
         counts = dict(deterministic.counts)  # keep zeros: detectors did run
         for label, n in engine_counts.items():

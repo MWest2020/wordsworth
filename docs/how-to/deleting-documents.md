@@ -27,7 +27,7 @@ Deleting a document removes:
   it — by its own object key, or as its own scan (see "Crypto-shredding"
   below)
 - the stored (de-identified) text
-- its cached redacted PDFs (every object under `redacted/<document-id>/`) and
+- its cached anonymised PDFs (every object under `redacted/<document-id>/`) and
   its box map (the `box_maps` row they were drawn from)
 - its summary (the `document_summaries` row: LLM text derived from the
   document, see [summaries](#the-summary-of-a-deleted-document))
@@ -214,7 +214,7 @@ partway through a multi-document run leaves only the untouched ones for a
 rerun, and removing what a previous run already removed is a no-op (the state
 is already `deleted`, the content already gone).
 
-## The redacted PDF of a deleted document
+## The anonymised PDF of a deleted document
 
 `GET /documents/{id}/redacted.pdf` caches each render in the object store
 under `redacted/<document-id>/<render-version>/<boxmap-hash>`. A deletion

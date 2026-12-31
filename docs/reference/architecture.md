@@ -19,7 +19,7 @@ ingest → text extraction (pdfium) → anonymize/pseudonymize → store → ind
 
 Text extraction is the single `positioned_text` function (pypdfium2,
 `text_source` `pdfium-v1`): profiling, detection, the stored text, the index
-text and the redacted-PDF box map all read it, so a value detection finds
+text and the anonymised-PDF box map all read it, so a value detection finds
 cannot fail to exist in the text the box map searches
 (pdf-redaction-locate). pdfium is not thread-safe, so every use of it runs
 under one lock per process (`pdfium_lock.py`, #671).
@@ -118,7 +118,7 @@ object store ([ADR-0008](../explanation/adr/0008-envelope-encryption-of-original
   before the object is sealed, so a rollback after a failed write deletes only
   the object this call wrote (`originals-ingest-write`). Every reader --
   `pipeline.process`, `pipeline.reanonymize`, OCR recovery's input read, and
-  the redacted/reveal PDF routes -- opens an original through `read_original`,
+  the anonymised/reveal PDF routes -- opens an original through `read_original`,
   never a plain `store.get` (`originals-ingest-readers`). `serve.build_app`
   wires one process-lifetime `OriginalsStore` as `store` for the API, in both
   pseudonymisation modes, and the CLIs (`ingest_corpus.py`, `ingest_manifest.py`)

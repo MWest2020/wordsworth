@@ -19,7 +19,7 @@ format and the `document_keys` table.
 sealed and written, so a failure after the write rolls back only the object
 this call wrote -- never a legacy object a live document still reads. Every
 reader of an original -- `pipeline.process`, `pipeline.reanonymize`, OCR
-recovery's input read, and the redacted/reveal PDF routes -- opens it through
+recovery's input read, and the anonymised/reveal PDF routes -- opens it through
 `read_original` (`originals-ingest-readers`), which refuses to hand back
 ciphertext as if it were a plain PDF.
 

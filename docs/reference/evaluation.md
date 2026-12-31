@@ -135,7 +135,7 @@ Update 2026-12-03: with the service reachable from the cluster,
 fixture (it adds nothing there: its one name is one OpenAnonymiser already
 finds) and [meting 09](../explanation/meting-pii-woo-09.md) on 29 published Woo
 excerpts (one hit, exact, also found by OpenAnonymiser). Those are officials'
-names in published text, so the sentence above still stands for unredacted
+names in published text, so the sentence above still stands for unanonymised
 documents.
 
 The Gooise Meren miss is not closed by this change: document `1c87f856`
@@ -155,13 +155,13 @@ aggregate loop runs, via `wordsworth/person_spans.py`, so that one person is
 not counted twice. Two detections of the *same* value are still two separate
 rows, unchanged from before this helper existed. Replacement in the text is
 unaffected either way — `_pseudonymize_entities` keeps receiving every
-detection, bare name included, so the index is never missing a redaction. See
+detection, bare name included, so the index is never missing a value. See
 `tests/test_person_spans.py`.
 
 ## Over-detection baseline (redaction-overdetection)
 
 Separate again: not "does detection find PII" but "does detection find things
-that are NOT PII" — ordinary Dutch words redacted as ORGANIZATION, LOCATION or
+that are NOT PII" — ordinary Dutch words anonymised as ORGANIZATION, LOCATION or
 DATE_TIME. `wordsworth.eval.overdetection` holds the fixture sentences and the
 report format; `wordsworth.eval.overdetection_run` is the CLI that runs it
 against the deployed seam and writes
@@ -272,7 +272,7 @@ untraceable.
   `UNPROCESSABLE_OCR`. On a six-document sample, five were born-digital and one
   was a scan with zero extractable text, so both the ordinary path and OCR
   recovery are exercised — which the synthetic fixtures do only by construction.
-- **Where PII used to be.** A Woo document carries its redaction ground in the
+- **Where PII used to be.** A Woo document carries its exemption ground in the
   text: `[5.1.2e]` is the article covering personal privacy. That is a real
   label, in a real document, marking a place where a personal detail was
   removed — and therefore a place where detection should find nothing.
@@ -289,14 +289,14 @@ untraceable.
   a second annotator on 8 of them ([meting 09](../explanation/meting-pii-woo-09.md),
   `docs/reference/pii-gold-woo.md`). Its recall is recall on what the
   publisher left in (officials acting in function, organisations, letterheads),
-  not on what it redacted.
+  not on what it anonymised.
 
 "We have a real corpus now" reads easily as "we measure everything for real
 now". It does not. The corpus buys reality about the pipeline, not about
 quality.
 
 **The measurement a real corpus does unlock**, and the one worth running: point
-wordsworth at a published Woo decision and look at what was *not* redacted. On
+wordsworth at a published Woo decision and look at what was *not* anonymised. On
 the sample above, one provincial decision still carried a direct telephone
 number and two e-mail addresses alongside the names of officials acting in
 function. Does our anonymisation find the personal data that the publishing
@@ -368,7 +368,7 @@ Published documents only — see the non-goal below.
 | corpus | one municipal publication (e.g. Gooise Meren) as one dossier, 10 to 30 real documents, fetched by hand; the report records who checked `robots.txt` and the terms, and when |
 | ranking gate | at least 5 questions, each with its expected document, written **before** any result is seen; pass when the expected document is in the top 8 for at least 4 of 5 — gates this pilot run only |
 | PII gate | a person reads the full `/anonymized` text of every pilot document against the source; any residual direct identifier of a private person (BSN, IBAN, e-mail, phone, name, home address) fails the pilot, unless that document is excluded with the reason written down |
-| also reported, not gates | residual count, placeholder count, the ORGANIZATION over-redaction rate; officials' names without a public role, as a separate finding |
+| also reported, not gates | residual count, placeholder count, the ORGANIZATION over-anonymisation rate; officials' names without a public role, as a separate finding |
 | a layer that did not run | counts as failed, e.g. a NER backend that is down |
 
 **Gold set.** Offsets and hash only (`sha256, start, end, type`), no PII text
@@ -377,10 +377,10 @@ public PDF. Do not generalise the rule: unpublished documents need their own
 data-handling decision.
 
 **No recall claim from published material.** Published Woo material has
-already been redacted by the municipality before wordsworth ever sees it. A
-pilot on it can show residual identifiers and over-redaction, but it cannot
-show what wordsworth would have missed had it been the one redacting from
-the unredacted original — there is no unredacted original in this pilot to
+already been anonymised by the municipality before wordsworth ever sees it. A
+pilot on it can show residual identifiers and over-anonymisation, but it cannot
+show what wordsworth would have missed had it been the one anonymising from
+the unanonymised original — there is no unanonymised original in this pilot to
 miss anything against. **The pilot report does not use the word "recall" for
 PII**, and anonymisation of *unpublished* documents remains unproven by this
 pilot.

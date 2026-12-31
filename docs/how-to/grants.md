@@ -126,7 +126,7 @@ that fix does not say who did it.
 
 A grant scoped to a document (not a global one) does two things now, not
 one: it still decides what its recipient may reveal, and it also lets that
-recipient read the document itself -- the redacted PDF
+recipient read the document itself -- the anonymised PDF
 (`GET /documents/{id}/redacted.pdf`) and its console page
 (`/console/documents/{id}`) -- for as long as the grant is active and
 unexpired, whatever its `allowed_types`. A grant at PPL 0 reveals nothing and

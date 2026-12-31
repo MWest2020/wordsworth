@@ -102,7 +102,7 @@ def test_result_page_links_console_page_and_pdf_only_with_a_boxmap(session_facto
     assert resp.status_code == 303
     page = c.get(resp.headers["location"]).text
     assert f"/documents/{with_pdf}/redacted.pdf" in page
-    assert "nog geen gelakte PDF" in page
+    assert "nog geen geanonimiseerde PDF" in page
 
 
 def test_index_down_is_a_503_html_page_with_the_form(session_factory):

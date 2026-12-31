@@ -110,7 +110,7 @@ def test_the_plan_leaves_out_what_was_dropped():
     assert list(scenes) == ["bewijs"]                  # a scene with no proven claim is gone
     b = scenes["bewijs"]
     assert b["captions"] == ["415 docs."] and b["first"] == {"pilot-docs": 0}
-    assert "<b>415</b>" in b["html"] and "gelakte pdf" not in b["html"]
+    assert "<b>415</b>" in b["html"] and "geanonimiseerde pdf" not in b["html"]
 
 
 def test_every_claim_in_the_film_file_has_a_check_and_a_known_scene():

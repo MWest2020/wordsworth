@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+### Changed
+
+- **Text says anonymised, not blacked out.** Console and share pages
+  ("Geanonimiseerde PDF"), the film text, the OpenAPI summaries, CLI help, one
+  error message and the docs. Routes, file names and identifiers such as
+  `redacted.pdf` are unchanged.
+
 ### Fixed
 
 - **Two PDF requests at once could crash an API worker** (#671). pdfium is not
