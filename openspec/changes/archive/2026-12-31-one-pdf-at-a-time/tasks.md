@@ -14,5 +14,8 @@
 ## 3. Verify
 - [x] 3.1 Text and rendered PDF byte-identical to `main` on one synthetic and
       four existing PDFs.
-- [ ] 3.2 After the deploy (Mark's word): two PDF requests at once on one pod,
+- [x] 3.2 After the deploy (Mark's word): two PDF requests at once on one pod,
       both 200, no worker restart. Then archive this change.
+      31 Dec 2026, homelab#194: two at once, both 200, but each on its own
+      worker. So also three at once on the same pod (2 workers): all 200, two
+      of them rendering in one worker. None was cached; no worker restarted.
