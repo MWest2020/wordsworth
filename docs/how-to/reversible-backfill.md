@@ -121,6 +121,20 @@ carries ("orphaned" — the new extraction can split or join a value
 differently from the old one); counts only, by PII type, never a token or a
 value.
 
+## After a change to how values are located
+
+A change to `locate_patterns.py` or `pdf_boxes.py` moves neither the lists hash
+nor `text_source`, so `only_outdated` selects nothing. Give the ids
+(`WORDSWORTH_REPROCESS_IDS`, see
+[detection lists](detection-lists.md#na-een-regel--of-gazetteerwijziging-de-ids-expliciet-meegeven)).
+The documents without a box map:
+
+```sql
+SELECT string_agg(t.document_id::text, ',' ORDER BY t.document_id)
+FROM document_texts t LEFT JOIN box_maps b USING (document_id)
+WHERE b.document_id IS NULL
+```
+
 ## After a normalisation-profile change
 
 Tokens are derived from `normalize(type, value)` (see `normalization.py`,

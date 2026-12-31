@@ -33,18 +33,12 @@ from .pseudonymizer import label_of
 
 
 def _clear_values(
-    session: Session, document_id: UUID, anonymized_text: str,
-    key_provider: KeyProvider, mapping_store: MappingStore,
-) -> list[tuple[str, str]]:
-    """(token, clear_value) for every pseudonym this document's CURRENT
-    anonymized text carries and this installation can still decrypt. A token
-    whose mapping or key is gone is skipped — the same fail-open-on-reveal
-    behaviour `_reveal` already has for an unresolvable token; it simply gets
-    no box (and is then reported as not located, since it still occurs in the
-    pypdf text)."""
-    tokens = pseudonym_registry.registered(session, document_id) & \
-        pseudonym_registry.tokens_in(anonymized_text)
-    items: list[tuple[str, str]] = []
+    tokens: set[str], key_provider: KeyProvider, mapping_store: MappingStore,
+) -> dict[str, str]:
+    """token -> clear value, for every token this installation can still
+    decrypt. A token whose mapping or key is gone is left out;
+    `build_box_map` then refuses the document as not located."""
+    values: dict[str, str] = {}
     for token in sorted(tokens):
         mapping = mapping_store.get(token)
         if mapping is None:
@@ -53,8 +47,8 @@ def _clear_values(
             key = key_provider.key(mapping.key_id)
         except KeyError:
             continue
-        items.append((token, decrypt(key.material, mapping.ciphertext, mapping.nonce)))
-    return items
+        values[token] = decrypt(key.material, mapping.ciphertext, mapping.nonce)
+    return values
 
 
 def _serialise(boxes: list[Box]) -> list[dict]:
@@ -120,10 +114,16 @@ def compute_box_map(
 
     Returns the persisted `BoxMap`, or `None` when a value could not be
     located (the caller's transaction still commits the audit record)."""
-    items = _clear_values(session, document_id, anonymized_text, key_provider, mapping_store)
+    tokens = pseudonym_registry.registered(session, document_id) & \
+        pseudonym_registry.tokens_in(anonymized_text)
+    values = _clear_values(tokens, key_provider, mapping_store)
+    # Tokens inside a value: minted by the same run (`neutralise_foreign_tokens`
+    # defuses any that were in the source), but not in the text themselves.
+    inside = set().union(*map(pseudonym_registry.tokens_in, values.values()))
+    inner = _clear_values(inside, key_provider, mapping_store)
     state = audit.current_state(session, document_id)
     try:
-        boxes = build_box_map(pdf_bytes, anonymized_text, items)
+        boxes = build_box_map(pdf_bytes, anonymized_text, list(values.items()), inner)
     except ValueNotLocatedError as exc:
         audit.append(
             session, document_id=document_id,

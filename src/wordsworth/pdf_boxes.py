@@ -6,25 +6,22 @@ a value that was found once exists here to be found again.
 
 pypdfium2 inserts ``\\r\\n`` between lines it detects by layout, which breaks a
 literal match of a value that wraps across two lines. We therefore search a
-per-page copy of the text with every run of ``\\r``/``\\n`` collapsed to one
-space (keeping each surviving character's box, or ``None`` for a space —
-this one or one `pdf_text.page_chars` inserted), and match a value's words
-with optional whitespace between them, then split the matched characters
-back into per-line rectangles by where their vertical position jumps. A
-value is matched the way its PII type is normalised: case-insensitively for
-the casefold types, whitespace-insensitively for POSTCODE, exactly
-otherwise (pdf-redaction-match).
+copy of the text with every run of ``\\r``/``\\n``, and every page break,
+collapsed to one space (keeping each surviving character's page and box, or
+``None`` for a space), and split the matched characters back into rectangles
+per page and per line, by where their vertical position jumps. What counts as
+a match of a value is `locate_patterns`' to say.
 """
 from __future__ import annotations
 
-import re
 from dataclasses import dataclass
+from itertools import groupby
 
 import pypdfium2 as pdfium
 
-from .normalization import RULES, _casefold, _postcode
+from .locate_patterns import locate_pattern
 from .pdf_text import Char, page_chars
-from .pseudonymizer import label_of
+from .pseudonym_registry import tokens_in
 
 
 @dataclass(frozen=True)
@@ -60,20 +57,6 @@ class ValueNotLocatedError(Exception):
         self.token = token
         self.in_anonymized = in_anonymized
         self.in_positioned = in_positioned
-
-
-def _whole_word(value: str, *, flags: int = 0, whitespace_insensitive: bool = False) -> re.Pattern[str]:
-    """A whole-word pattern for ``value``. Its words (split on whitespace) are
-    joined with ``\\s*``, so a value detected across a line break — where
-    ``_flatten`` leaves a single space or nothing — still matches.
-    ``whitespace_insensitive`` additionally makes every whitespace position
-    INSIDE a word optional (POSTCODE: normalisation strips whitespace
-    everywhere, not only between words)."""
-    if whitespace_insensitive:
-        body = r"\s*".join(re.escape(c) for c in value if not c.isspace())
-    else:
-        body = r"\s*".join(re.escape(w) for w in value.split())
-    return re.compile(r"(?<!\w)" + body + r"(?!\w)", flags)
 
 
 def _flatten(chars: list[Char]) -> tuple[str, list[tuple[float, float, float, float] | None]]:
@@ -122,51 +105,82 @@ def _merge(boxes: list[Rect]) -> Rect:
     )
 
 
-def build_box_map(
-    pdf_bytes: bytes, anonymized_text: str, items: list[tuple[str, str]],
-) -> list[Box]:
-    """The box map for ``items`` (``(token, clear_value)`` pairs) against
-    ``pdf_bytes``. ``anonymized_text`` is the text the anonymizer PRODUCED —
-    the count check (design.md) is: a token's literal count there must be at
-    most its value's whole-word match count in the PDF's own positioned text
-    (``pdf_text.positioned_text``, built per page via ``page_chars`` here, so
-    the two never disagree about where a character sits or whether a space
-    was inserted between two of pdfium's).
-
-    Raises :class:`ValueNotLocatedError` on the first token located fewer
-    times than it occurs in ``anonymized_text`` — no partial box map is ever
-    returned."""
+def _document(pdf_bytes: bytes) -> tuple[str, list[tuple[int, Rect] | None]]:
+    """The whole document as one searchable text, with each character's page
+    and box. Pages are joined by one space, as `pdf_text.positioned_text` joins
+    them by a line break: detection saw a value that runs on over a page break
+    as one value, so it is looked for as one."""
     pdf = pdfium.PdfDocument(pdf_bytes)
     try:
-        page_data = []  # (flat_text, rects) per page
+        texts: list[str] = []
+        where: list[tuple[int, Rect] | None] = []
         for i in range(len(pdf)):
             page = pdf[i]
             textpage = page.get_textpage()
             try:
-                page_data.append(_flatten(page_chars(textpage)))
+                flat, rects = _flatten(page_chars(textpage))
             finally:
                 textpage.close()
                 page.close()
-
-        boxes: list[Box] = []
-        for token, value in items:
-            if not value:
-                continue
-            expected = anonymized_text.count(token)
-            rule = RULES.get(label_of(token))
-            pattern = _whole_word(
-                value, flags=re.IGNORECASE if rule is _casefold else 0,
-                whitespace_insensitive=rule is _postcode)
-            found = 0
-            for page_index, (flat, rects) in enumerate(page_data):
-                for m in pattern.finditer(flat):
-                    found += 1
-                    char_boxes = [Rect(*r) for r in rects[m.start():m.end()]
-                                 if r is not None]
-                    for group in _line_groups(char_boxes):
-                        boxes.append(Box(page_index, _merge(group), token))
-            if found < expected:
-                raise ValueNotLocatedError(token, expected, found)
-        return boxes
+            if i:
+                where.append(None)
+            texts.append(flat)
+            where.extend(None if r is None else (i, Rect(*r)) for r in rects)
+        return " ".join(texts), where
     finally:
         pdf.close()
+
+
+def _boxes_of_match(text: str, where: list[tuple[int, Rect] | None],
+                    owners: list[str]) -> list[Box]:
+    """One box per run of characters with one owner on one line of one page.
+    Not for a run of only spaces: there is no ink under it to hide, and pdfium
+    gives some spaces a box without surface, which the render refuses. Any
+    other character without surface keeps its box, and is refused there."""
+    placed = [(owner, *spot, char)
+              for owner, spot, char in zip(owners, where, text)
+              if spot is not None]
+    boxes: list[Box] = []
+    for (owner, page), run in groupby(placed, key=lambda p: p[:2]):
+        chars = list(run)
+        for group in _line_groups([rect for _, _, rect, _ in chars]):
+            line, chars = chars[:len(group)], chars[len(group):]
+            if any(not char.isspace() for *_, char in line):
+                boxes.append(Box(page, _merge(group), owner))
+    return boxes
+
+
+def build_box_map(
+    pdf_bytes: bytes, anonymized_text: str, items: list[tuple[str, str]],
+    inner: dict[str, str] | None = None,
+) -> list[Box]:
+    """The box map for ``items`` (``(token, clear_value)`` pairs) against
+    ``pdf_bytes``. ``anonymized_text`` is the text the anonymizer PRODUCED —
+    the count check (design.md) is: a token's literal count there must be at
+    most its value's match count in the PDF's own positioned text (built from
+    the same ``page_chars``, so the two never disagree about where a character
+    sits or whether a space was inserted between two of pdfium's).
+
+    ``inner`` holds the values of tokens that stand INSIDE a value of
+    ``items`` (an entity detected around a token the deterministic layer had
+    already placed). Such a part gets its own box, under its own token, so a
+    reveal of the outer type does not show it.
+
+    Raises :class:`ValueNotLocatedError` on the first token located fewer
+    times than it occurs in ``anonymized_text``, and on a token there that has
+    no value in ``items`` at all — no partial box map is ever returned."""
+    values = dict(items)
+    for token in sorted(tokens_in(anonymized_text) - values.keys()):
+        raise ValueNotLocatedError(token, anonymized_text.count(token), 0)
+    text, where = _document(pdf_bytes)
+    boxes: list[Box] = []
+    for token, value in items:
+        expected = anonymized_text.count(token)
+        pattern = locate_pattern(token, value, inner or {})
+        found = pattern.count(text) if pattern else 0
+        for m in pattern.every(text) if pattern else ():
+            boxes.extend(_boxes_of_match(
+                m.group(), where[m.start():m.end()], pattern.owners(m, token)))
+        if found < expected:
+            raise ValueNotLocatedError(token, expected, found)
+    return boxes
