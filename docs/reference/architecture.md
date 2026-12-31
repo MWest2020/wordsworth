@@ -1,6 +1,6 @@
 ---
 status: draft
-last_reviewed: 2026-12-30
+last_reviewed: 2026-12-31
 ---
 
 # Architecture reference
@@ -21,7 +21,8 @@ Text extraction is the single `positioned_text` function (pypdfium2,
 `text_source` `pdfium-v1`): profiling, detection, the stored text, the index
 text and the redacted-PDF box map all read it, so a value detection finds
 cannot fail to exist in the text the box map searches
-(pdf-redaction-locate).
+(pdf-redaction-locate). pdfium is not thread-safe, so every use of it runs
+under one lock per process (`pdfium_lock.py`, #671).
 
 What a consumer does with the documents afterwards is out of scope — wordsworth
 is the engine. Reference case: Woo-request handling for a Dutch municipality.

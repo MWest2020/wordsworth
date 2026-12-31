@@ -15,6 +15,7 @@ import tempfile
 from typing import Protocol, runtime_checkable
 
 from .config import settings
+from .pdfium_lock import PDFIUM_LOCK
 
 
 class OcrError(Exception):
@@ -25,6 +26,18 @@ class OcrError(Exception):
 class OcrEngine(Protocol):
     lang: str
     def ocr(self, pdf_bytes: bytes) -> bytes: ...
+
+
+def _share_pdfium_lock() -> None:
+    """ocrmypdf rasterises with pdfium in this process, in threads, under a
+    lock of its own: that keeps its pages apart, not from our renders and box
+    maps. Give it ours (#671). The name is private to ocrmypdf, so a version
+    that no longer has it is refused, never run unlocked."""
+    from ocrmypdf.builtin_plugins import pypdfium as plugin
+
+    if not hasattr(plugin, "_pdfium_lock"):
+        raise OcrError("ocrmypdf has no _pdfium_lock to share; see #671")
+    plugin._pdfium_lock = PDFIUM_LOCK
 
 
 class TesseractEngine:
@@ -49,6 +62,7 @@ class TesseractEngine:
             import ocrmypdf
         except Exception as exc:  # missing toolchain is a hard error, not a skip
             raise OcrError(f"ocr toolchain unavailable: {exc}") from exc
+        _share_pdfium_lock()
         with tempfile.TemporaryDirectory() as d:
             src, out = (os.path.join(d, n) for n in ("in.pdf", "out.pdf"))
             with open(src, "wb") as fh:
