@@ -17,10 +17,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from itertools import groupby
 
-import pypdfium2 as pdfium
-
 from .locate_patterns import locate_pattern
 from .pdf_text import Char, page_chars
+from .pdfium_lock import locked_pdf
 from .pseudonym_registry import tokens_in
 
 
@@ -110,8 +109,7 @@ def _document(pdf_bytes: bytes) -> tuple[str, list[tuple[int, Rect] | None]]:
     and box. Pages are joined by one space, as `pdf_text.positioned_text` joins
     them by a line break: detection saw a value that runs on over a page break
     as one value, so it is looked for as one."""
-    pdf = pdfium.PdfDocument(pdf_bytes)
-    try:
+    with locked_pdf(pdf_bytes) as pdf:
         texts: list[str] = []
         where: list[tuple[int, Rect] | None] = []
         for i in range(len(pdf)):
@@ -127,8 +125,6 @@ def _document(pdf_bytes: bytes) -> tuple[str, list[tuple[int, Rect] | None]]:
             texts.append(flat)
             where.extend(None if r is None else (i, Rect(*r)) for r in rects)
         return " ".join(texts), where
-    finally:
-        pdf.close()
 
 
 def _boxes_of_match(text: str, where: list[tuple[int, Rect] | None],

@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- **Two PDF requests at once could crash an API worker** (#671). pdfium is not
+  thread-safe; every use of it, OCR recovery included, now runs under one lock
+  per process.
+
 ### Security
 
 - **`reveal` and `reveal.pdf` told an uncovered caller whether a document
