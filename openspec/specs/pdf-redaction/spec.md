@@ -10,15 +10,20 @@ Created by the change `pdf-redaction`. Mark, via the odin coding session: *"what
 The system SHALL compute, inside `process` and `reanonymize`, a box map for a
 PDF document: for each redaction the page, the rectangle and the token. The box
 map SHALL hold no value and SHALL never be persisted with values. Each detected
-value SHALL be located whole-word in the pypdfium2 positioned text, never by
-character offsets taken from the pypdf text. A value broken over two lines SHALL
-give one rectangle per line. The positioned text of an OCR'd scan SHALL come from
+value SHALL be located in the pypdfium2 positioned text, never by character
+offsets taken from the pypdf text, and whole-word at each edge of the value that
+is a word character. A value broken over two lines SHALL give one rectangle per
+line, and a value broken over two pages one per page. The positioned text of an OCR'd scan SHALL come from
 its existing ocrmypdf `object_key`. A line break in the positioned text SHALL act
 as a word separator, so the last word of a line is never joined to the first word
 of the next. The words of a value SHALL match with optional whitespace between
 them. Matching SHALL follow the normalisation rule of the value's type:
 case-insensitive for types whose rule is casefold (PERSON, ORGANIZATION,
-LOCATION, EMAIL) and whitespace-insensitive for POSTCODE.
+LOCATION, EMAIL), whitespace-insensitive for POSTCODE, and for a date every
+numeric format that the date rule normalises to the same day. A composed and a
+decomposed accent SHALL match each other. Every match SHALL be boxed, including
+matches that overlap. A token that stands inside a value SHALL be located by its
+own value and boxed under its own token.
 
 #### Scenario: A two-line name gives two rectangles
 
@@ -53,12 +58,35 @@ LOCATION, EMAIL) and whitespace-insensitive for POSTCODE.
 - **WHEN** the stored postcode has no space and the page has one
 - **THEN** the page text is located and boxed
 
+#### Scenario: A date in another format is located
+
+- **WHEN** the stored value of a date token is `2022-06-05` and the page has
+  `05-06-2022`
+- **THEN** the page text is located and boxed
+
+#### Scenario: Two formats of one date on one page
+
+- **WHEN** a page has the same day in two formats
+- **THEN** both are boxed
+
+#### Scenario: A value over a page break
+
+- **WHEN** a value starts on the last line of a page and ends on the next page
+- **THEN** the box map has a rectangle on each page, with the same token
+
+#### Scenario: A reveal does not show a token inside a value
+
+- **WHEN** a value holds another token and a grant covers only the outer type
+- **THEN** the reveal PDF still covers the inner value
+
 ### Requirement: A value that cannot be located fails hard
 
 For each token, when its count in the anonymised text exceeds the whole-word
 matches of its value in the positioned text (`positioned_text`, pypdfium2), the
 system SHALL write a `value-not-located` audit record and
-`GET /documents/{id}/redacted.pdf` SHALL answer 409 with no PDF. There SHALL be
+`GET /documents/{id}/redacted.pdf` SHALL answer 409 with no PDF. A token in the
+anonymised text whose value cannot be read (no mapping, no key, or an unreadable
+token inside it) SHALL count as not located. There SHALL be
 no fallback to a partly redacted PDF.
 
 #### Scenario: A value cannot be found in the positioned text
@@ -73,6 +101,12 @@ no fallback to a partly redacted PDF.
   whole-word match in the positioned text
 - **THEN** a `value-not-located` audit record exists and the endpoint answers 409
   without a PDF
+
+#### Scenario: The mapping of a token is gone
+
+- **WHEN** the anonymised text has a token with no mapping
+- **THEN** a `value-not-located` audit record exists, with 0 located, and there is
+  no box map
 
 ### Requirement: The redacted PDF has nothing under the box
 
