@@ -4,6 +4,8 @@
 
 ### Documentation
 
+- **The console links to the documentation.** "Documentatie" at the foot of
+  every console page, the sign-in page included.
 - **Community-ready docs.** A new README (what Wordsworth is, what you can do,
   a quick start on synthetic data), how Wordsworth works with a diagram, an API
   reference with every endpoint and synthetic examples, how-tos for
