@@ -74,6 +74,10 @@ and keep their names.
     [Meting 07](explanation/meting-overdetectie-07.md) and
     [08](explanation/meting-overdetectie-08.md) are the same run on the
     synthetic fixture.
+  - [shared anonymisation base](explanation/shared-anonymisation.md) — design
+    note (Dutch, draft): what Wordsworth and Lantri each detect today, where
+    they drift, options for one shared base (`nl-pii-core`), the recommended
+    route with a shared regression set, and open questions for Mark.
   - [pilot report template](explanation/pilot-report-template.md) — the
     published-dossier pilot's report, with two gate slots only Mark fills.
   - [access identity](how-to/access-identity.md) — logging in as a person, and
