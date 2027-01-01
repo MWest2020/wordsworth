@@ -18,5 +18,8 @@
 - [x] 3.1 Read-only dry run over the production documents, counts only.
       1 Jan 2027, in the api pod, in memory: 409 compared, 409 with the same
       boxes as the deployed code, 0 newly refused; 0 maps kept after a refusal.
-- [ ] 3.2 After the deploy and Mark's word: the api runs the new image and the
+- [x] 3.2 After the deploy and Mark's word: the api runs the new image and the
       anonymised PDFs still answer as before; then archive.
+      1 Jan 2027, homelab#197 after Mark's word ("Top live"): both pods on
+      `sha-6f2c3bc`, 0 restarts; `cli` reads, a key on no list gets 403, an
+      anonymised PDF answers 200.
