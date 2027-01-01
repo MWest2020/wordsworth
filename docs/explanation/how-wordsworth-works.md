@@ -18,7 +18,7 @@ flowchart LR
     R --> P{text layer?}
     P -- yes --> X[extract text<br/>pdfium]
     P -- no --> O[OCR recovery<br/>ocrmypdf, local] --> X
-    X --> D[detect personal data<br/>1 rules · 2 lists · 3 model]
+    X --> D[detect personal data<br/>rules, model, lists]
     D --> T[replace every value<br/>with a code]
     T --> S[(stored text<br/>codes only)]
     T --> I[(search index<br/>BM25 + bge-m3 vectors<br/>codes only)]
@@ -83,16 +83,16 @@ every use of it runs under one lock per process (`src/wordsworth/pdfium_lock.py`
 
 ## 3. Detection: rules, lists, then the model
 
-Detection runs in layers, in this order (`src/wordsworth/pseudonymizer.py`,
-`src/wordsworth/openanonymiser_driver.py`):
+Detection runs in layers, in this order (`ReversibleAnonymizer.anonymize` in
+`src/wordsworth/pseudonymizer.py`):
 
-| Layer | What it finds | How | Where |
-|---|---|---|---|
-| Deterministic rules | BSN, IBAN, e-mail, postcode | regex plus validation: the BSN eleven-test, IBAN mod-97; a postcode after `Postbus` is an organisation's address and stays | `src/wordsworth/detectors.py` |
-| Dutch names with particles | first name from a gazetteer + particle (`van`, `ter`, …) + surname | gazetteer + regex | `src/wordsworth/particle_names.py` |
-| Detection lists | values always to replace (deny) or never to replace (allow), per type, each rule with a reason | JSON in git, `lists/`; the hash of the lists in force goes into every audit record | [detection lists](../how-to/detection-lists.md) |
-| Public names | provinces, municipalities, places, countries and government bodies from open registers stay readable where the context is a place or a body | list + context | `src/wordsworth/public_names.py`, `lists/public-names.json` |
-| The model | names, places, organisations, dates, phone numbers | OpenAnonymiser over HTTP: spaCy `nl_core_news_lg` plus GLiNER `urchade/gliner_multi_pii-v1`, the document split into chunks on line boundaries | `src/wordsworth/openanonymiser_driver.py` |
+| # | Layer | What it finds | How | Where |
+|---|---|---|---|---|
+| 1 | Deterministic rules | BSN, IBAN, e-mail, postcode | regex plus validation: the BSN eleven-test, IBAN mod-97; a postcode after `Postbus` is an organisation's address and stays | `src/wordsworth/detectors.py` |
+| 2 | The model | names, places, organisations, dates, phone numbers | OpenAnonymiser over HTTP: spaCy `nl_core_news_lg` plus GLiNER `urchade/gliner_multi_pii-v1`, the document split into chunks on line boundaries | `src/wordsworth/openanonymiser_driver.py` |
+| 3 | Dutch names with particles | first name from a gazetteer + particle (`van`, `ter`, …) + surname | gazetteer + regex | `src/wordsworth/particle_names.py` |
+| 4 | Detection lists | values always to replace (deny), then never to replace (allow), per type, each rule with a reason | JSON in git, `lists/`; the hash of the lists in force goes into the `anonymize` audit record | [detection lists](../how-to/detection-lists.md) |
+| 5 | Public names | provinces, municipalities, places, countries and government bodies from open registers stay readable where the context is a place or a body | list + context | `src/wordsworth/public_names.py`, `lists/public-names.json` |
 
 That full set of layers is what the reversible (pseudonymise) driver runs, and
 it is how the pilot dossier was processed. The irreversible driver runs the
@@ -100,10 +100,14 @@ rules and the deny list, then lets the service replace the model's findings
 itself, so allow lists, public names and the particle-name layer do not apply
 there (`OpenAnonymiserAnonymizer`).
 
-The model runs in its own service, so no torch, spaCy or GLiNER lives in
+The model runs in its own service, so no torch, GLiNER or NER model lives in
 Wordsworth, and OpenAnonymiser's EUPL licence does not reach Wordsworth's MIT
-code. **If the service does not answer, the document fails.** It never passes
-through with only the rules applied.
+code. (Wordsworth does use spaCy's small Dutch model, in-process, only to pick
+the nouns that name a topic.)
+
+**If the service does not answer, the document stops.** It is reported as
+`retryable`, and nothing of it is anonymised or indexed until it is processed
+again. It never passes through with only the rules applied.
 
 Dates (`DATE_TIME`) are detected and replaced like the other types. A date on
 its own is rarely personal data, so whether it must go depends on the use;
@@ -144,7 +148,10 @@ original spelling of each value is stored AES-256-GCM-encrypted under that key
 stored only wrapped by a key-encryption key in OpenBao Transit, and keys are
 versioned: a rotation leaves old values readable under their old key id
 ([ADR-0002](adr/0002-key-management.md)). A **domain** is the unit an
-organisation owns: its own keys, and its own key-encryption key if it wants one.
+organisation owns: its own data keys. Originals can have a key-encryption key
+per domain (`WORDSWORTH_ORIGINALS_KEK_BY_DOMAIN`); the pseudonymisation keys of
+all domains share one key-encryption key (`WORDSWORTH_TRANSIT_KEK`). The
+normalisation version is stored with each encrypted value.
 
 **Readable view.** `?view=legible` turns codes into numbered placeholders
 (`[PERSOON 1]`, `[LOCATIE 1]`) with a legend; the stored text stays as it is
@@ -223,8 +230,9 @@ record that does not match. The table is append-only: no code updates or
 deletes an audit record.
 
 What is in a record: the document id, the step, the state before and after, a
-timestamp, and a payload of ids, counts, detection statistics per layer and
-type, the lists hash and the normalisation version. What is never in it: a
+timestamp, and a payload of ids and counts; the `anonymize` and `reanonymize`
+records also carry the detection statistics per layer and type and the hash of
+the detection lists in force. What is never in it: a
 value, a passage of text, a key. `GET /documents/{id}` returns a document's
 records as `steps`.
 

@@ -42,9 +42,15 @@ Only PDFs are accepted. A scan without a text layer is recovered with local
 OCR first. Each file is reported on its own: look for `"state": "indexed"` and
 keep the `document_id`.
 
-If a file ends in `failed`, the response names only the error class. The most
-common one with a reachable API is the model service being down: Wordsworth
-then refuses to store the document rather than store it half anonymised.
+| State | Meaning |
+|---|---|
+| `indexed` | done |
+| `failed` | the file could not be read as a PDF; the reason is in the document's audit trail |
+| `retryable` | a service downstream did not answer, most often the model service; `error` names the class. The document is registered, but nothing was anonymised or indexed. Upload the same file again or run `POST /reprocess` when the service is back |
+| `error` | any other error; `error` names the class |
+
+A document is never indexed half anonymised: without the model, nothing of it
+reaches the index.
 
 ## 2. Read the anonymised text
 
@@ -55,10 +61,12 @@ curl -s -H "X-API-Key: $K" "$API/documents/<document_id>/anonymized?view=legible
 `view=legible` shows numbered placeholders (`[PERSOON 1]`, `[BSN 1]`) and a
 legend from placeholder to code. Without it you get the codes themselves.
 
-All documents of a dossier at once, as text files in a ZIP:
+Several documents at once, as text files in a ZIP (leave out `document_ids`
+for every indexed document in every dossier; there is no dossier filter yet):
 
 ```sh
-curl -s -H "X-API-Key: $K" -o anoniem.zip "$API/export/anonymized.zip?view=legible"
+curl -s -H "X-API-Key: $K" -o anoniem.zip \
+  "$API/export/anonymized.zip?view=legible&document_ids=<id1>,<id2>"
 ```
 
 ## 3. Take the anonymised PDF
@@ -76,7 +84,7 @@ If you get `409` instead:
 |---|---|---|
 | `no box map yet …` | irreversible mode, or a value could not be located on the page, so no PDF was made rather than one with a value left visible | see [the anonymised PDF](pdf-redaction.md#the-value-not-located-audit-record) |
 | `stale` | the detection lists changed since this document was processed | process it again: `POST /reprocess` with `{"document_ids": ["<id>"]}` |
-| `document is superseded by …` | you uploaded the same file twice; this is the retired copy | fetch the id in the message |
+| `document is superseded by …` | this is a retired copy (a scan replaced by its OCR-recovered version, or a duplicate retired by `wordsworth-dedupe`); uploading the same bytes again reuses the live document instead | fetch the id in the message |
 
 ## 4. Check what was found
 

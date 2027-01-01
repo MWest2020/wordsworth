@@ -310,7 +310,7 @@ to be able to rebuild it.
 |---|---|
 | The documentation: what Wordsworth is, how it works with a diagram, every endpoint with examples, four how-tos, the limits | the repository on GitHub |
 | The demo on synthetic data: console, search by words and meaning, topics, the anonymised PDF, a reveal with a grant, the audit trail of a document, the OpenAPI docs | a laptop with PostgreSQL, about ten minutes ([quick start](../../README.md#quick-start-the-demo-on-synthetic-data)) |
-| The real pilot dossier in the console: search, the matching passage, anonymised PDFs for 406 of 408 documents, topics named by a local model, questions with `/ask` | Mark's own screen only (production, not public) |
+| The real pilot dossier in the console: search, the matching passage, anonymised PDFs for 404 of 408 documents, topics named by a local model, questions with `/ask` | Mark's own screen only (production, not public) |
 | The honest numbers and what is not tested | [limits and evaluation](limits-and-evaluation.md) |
 | The shared anonymisation base for Wordsworth and Lantri, and this plan with dates | [shared anonymisation](shared-anonymisation.md), this page |
 | Contribution guide and security policy, if M1 is merged by then | the repository |
@@ -326,11 +326,12 @@ labelled `waiting-on-mark`.
 1. **Lantri and the backbone: one code base, one instance per product**, and
    Lantri keeps using `nl-pii-core` for detection rather than calling a
    Wordsworth instance. Default: yes.
+   ([#682](https://github.com/MWest2020/wordsworth/issues/682))
 2. **Key export before search-by-value** in the key-service chain. Default:
-   yes.
+   yes. ([#683](https://github.com/MWest2020/wordsworth/issues/683))
 3. **Evaluation sources**: the candidates above, starting with a ministry,
    Rotterdam and a second province, in a separate evaluation database.
-   Default: yes.
+   Default: yes. ([#684](https://github.com/MWest2020/wordsworth/issues/684))
 4. **Going wider**: `CONTRIBUTING.md`, `SECURITY.md` and templates now; branch
    protection and a hosted public demo only on your word. Default: the files
-   yes, the rest unchanged.
+   yes, the rest unchanged. ([#685](https://github.com/MWest2020/wordsworth/issues/685))

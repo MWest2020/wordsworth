@@ -34,7 +34,7 @@ The **Auth** column below uses these levels:
 | grant | any valid key; then decided by the grant in the body: the caller must be its recipient |
 | issuer or admin | an issuer label, or a person with the `beheerder` (admin) role |
 
-Refusals, in the order they are checked:
+The refusals:
 
 ```json
 401  {"detail": "invalid or missing API key"}
@@ -42,8 +42,17 @@ Refusals, in the order they are checked:
 503  {"detail": "..."}            # maintenance mode on a paused write, Retry-After: 60
 ```
 
-A refused caller's request body is never read: the 403 comes before
-validation, so it is a 403 and not a 422 for a malformed body too.
+On the three uploads the 403 comes before the maintenance 503; on the other
+paused writes (roles, grants, deletes) the 503 comes first
+([maintenance mode](architecture.md#maintenance-mode)). A refused caller's
+request body is not read, so a malformed body from a refused caller gets a
+403, not a 422. The exceptions are the two reveal routes and the console
+login, where the body (the grant, the key) is what decides.
+
+Routes are mounted only when the backend they need is configured: uploads and
+deletes need object storage and the search index, `/hybrid` needs embeddings,
+`/ask` and summaries need a language model. A production installation has all
+of them.
 
 Some routes exist only in some configurations. *Reversible* means the
 installation runs with `WORDSWORTH_REVERSIBLE=true` (pseudonymisation with
@@ -70,7 +79,7 @@ keys); see [how Wordsworth works](../explanation/how-wordsworth-works.md#4-repla
 | | `GET /dossiers/{id}/topics` | reader | |
 | | `PATCH /topics/{id}` | reader | |
 | | `POST /topics/{id}/label` | reader | |
-| | `POST /dossiers/{id}/summaries` | reader | |
+| | `POST /dossiers/{id}/summaries` | reader | a generator configured |
 | Pseudonymise and reveal | `POST /grants` | issuer | a grant store |
 | | `GET /grants/{id}` | reader or issuer | a grant store |
 | | `POST /grants/{id}/revoke` | issuer | a grant store |
@@ -102,8 +111,9 @@ curl -s $API/health
 
 ### `GET /metrics`
 
-Prometheus text: documents per state, step durations, detections per type,
-retries. No document data.
+Prometheus text: `wordsworth_documents_total` per state,
+`wordsworth_transitions_total` per step, `wordsworth_failed_total`. No
+document data.
 
 ## Put documents in
 
@@ -132,8 +142,12 @@ curl -s -H "X-API-Key: $K" -F files=@besluit-parkeren.pdf \
 }
 ```
 
-A file that fails does not stop the batch; its result carries `state:
-"failed"` and the error class only. `400` without a dossier, or with a
+A file that fails does not stop the batch. A file that cannot be read as a
+PDF ends in `state: "failed"` (the reason is in its audit trail). A downstream
+outage, such as the model service not answering, gives `state: "retryable"`
+with the error class in `error`: the document and its sealed original are
+registered, but nothing is anonymised or indexed until it is processed again.
+Any other error gives `state: "error"` with its class. `400` without a dossier, or with a
 malformed `source_url` or `fetched_at`. `503 key service unavailable` stops the
 batch and returns the results so far.
 
@@ -149,7 +163,8 @@ under older lists). Long-running.
 ```
 ```json
 {"total": 28, "reanonymized": 3, "skipped": 25, "retryable": 0, "failed": 0,
- "problems": {}, "entity_counts": {"PERSON": 3, "LOCATION": 2}}
+ "problems": {},
+ "entity_counts": {"f429c549-…": {"PERSON": {"before": 1, "after": 2, "added": 1, "removed": 0}}}}
 ```
 
 ## Read a document
@@ -185,7 +200,8 @@ curl -s -H "X-API-Key: $K" $API/documents/f429c549-8e17-4769-b031-5ef09382829f
 }
 ```
 
-`404 unknown document`; `410 document deleted`.
+`404 unknown document`. A deleted document still answers `200`, with state
+`deleted` and its trail.
 
 ### `GET /documents/{id}/state`
 
@@ -234,8 +250,9 @@ curl -s -H "X-API-Key: $K" -o anonymised.pdf $API/documents/f429c549-…/redacte
 
 ### `GET /export/anonymized.zip`
 
-A ZIP with one `<document_id>.txt` of stored text per document. Optional
-`document_ids` (comma-separated) and `view`.
+A ZIP with one `<document_id>.txt` of stored text per indexed document, over
+every dossier (there is no `dossier` parameter). Optional `document_ids`
+(comma-separated) to pick documents, and `view`.
 
 ```
   Length  Name
@@ -487,7 +504,9 @@ response counts what went ([deleting documents](../how-to/deleting-documents.md)
  "grants": 0, "keys_destroyed": 0}
 ```
 
-After it, reads of that document answer `410 {"detail": "document deleted"}`.
+After it, `/anonymized`, `/redacted.pdf` and `/feedback` answer
+`410 {"detail": "document deleted"}`; `GET /documents/{id}` and `/state` answer
+`200` with state `deleted`.
 
 ### `DELETE /dossiers/{id}`
 

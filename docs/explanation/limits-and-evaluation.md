@@ -37,20 +37,22 @@ offsets and hashes only, rebuilt from the public PDFs.
 From [meting 09](meting-pii-woo-09.md), run on 3 December 2026 with all layers
 and the detection lists, corrected for the model service's offset shift (#605).
 Span level: a detection counts only with the exact start, end and type.
+Precision here is with the lists: the true positives of the corrected run over
+those plus the false positives left after the lists (the lists cost no recall).
 
 | Type | Gold spans | Precision | Recall | Note |
 |---|---|---|---|---|
-| PERSON | 11 | 0.03 | 1.00 | all 11 are officials acting in function; 95% interval for recall 0.74–1.00; 192 false positives after the lists, mostly role words (`ambtenaren`, `uw cliënte`) |
+| PERSON | 11 | 0.05 | 1.00 | all 11 are officials acting in function; 95% interval for recall 0.74–1.00; 192 false positives after the lists, mostly role words (`ambtenaren`, `uw cliënte`) |
 | EMAIL | 36 | 0.58 | 1.00 | |
 | PHONE_NUMBER | 27 | 0.56 | 0.74 | found by the model only; no phone rule yet |
 | DATE_TIME | 121 | 0.79 | 0.83 | a date on its own is rarely personal data |
 | POSTCODE | 30 | 1.00 | 0.53 | all 14 misses are after `Postbus`, which is the intended exception: 15 of 15 postcodes that are not a PO box found |
-| IBAN | 6 | 0.67 | 0.33 | misses: four broken by OCR, one written with spaces |
+| IBAN | 6 | 0.67 | 0.33 | the rules alone found 1 of 6 (four broken by OCR, one written with spaces); the model found one more |
 | ORGANIZATION | 144 | 0.27 | 0.64 | |
-| LOCATION | 93 | 0.20 | 0.40 | |
+| LOCATION | 93 | 0.19 | 0.40 | |
 | ADDRESS | 39 | — | 0.00 | no layer produces ADDRESS; streets are caught by a deny-list pattern and postcodes by the rules, counted as other types |
 | BSN | 0 | — | — | **not measured on real text**: no BSN in the set |
-| All | 507 | 0.27 | 0.62 | token-level recall 0.75 |
+| All | 507 | 0.32 | 0.62 | token-level recall 0.75 |
 
 **Leaks after the lists** (a labelled span with no overlapping detection):
 PERSON 0, EMAIL 0; PHONE_NUMBER 6 (all general numbers of the province or a
@@ -75,7 +77,7 @@ surname in clear ([roadmap](../reference/roadmap.yml)).
 
 **Over-detection is the larger problem.** Ordinary words are taken for names,
 places and organisations: 9 to 98 codes per 100 words in the pilot sample, and
-a PERSON precision of 0.03 in meting 09. It makes the text harder to read and
+a PERSON precision of 0.05 in meting 09, with the lists. It makes the text harder to read and
 the replaced words unsearchable. Places and government bodies are no longer
 replaced since 28 December 2026; meting 09 ran before that and has not been
 repeated.
@@ -84,8 +86,11 @@ repeated.
 
 On the pilot dossier, 31 December 2026 and 1 January 2027:
 
-- **406 of 408** indexed documents have a current box map and so an anonymised
-  PDF; a document whose values cannot all be located gets no PDF at all.
+- **406 of 408** indexed documents have a current box map; **404** serve an
+  anonymised PDF. The other 4 answer `409`: 2 have no box map (a value could
+  not be located, and a document whose values cannot all be located gets no
+  PDF at all), 2 have a box without surface
+  ([roadmap](../reference/roadmap.yml)).
 - **0 of 408** documents show text that was replaced
   (`openspec/changes/archive/2026-12-31-box-every-spelling/design.md`).
 - Recomputing every box map with the current code: **409 of 409** the same
