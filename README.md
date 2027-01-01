@@ -1,126 +1,111 @@
 # wordsworth
 
-A sovereign pipeline that turns large volumes of (mostly Dutch) government
-documents into a searchable, privacy-safe corpus:
+Wordsworth turns a pile of (mostly Dutch) government documents into a corpus
+you can search without exposing the people in it.
+It reads each document, finds the personal data (rules plus a local model), and
+replaces every value with a code before anything is indexed.
+The codes can be irreversible (anonymised) or reversible under keys the
+organisation holds (pseudonymised), and a code is only turned back into its
+value for someone with a grant for that type. Every step lands in an
+append-only, hash-chained audit trail. It runs on your own machines: no cloud
+API sits in the path.
 
-**ingest → text extraction → anonymize/pseudonymize → store → index → hybrid search → rank**
+**Status: pilot.** It runs on one real, published Woo dossier (Gooise Meren,
+415 documents) in the maintainer's own cluster. No organisation uses it yet.
+What has been measured, and what has not, is in
+[limits and evaluation](docs/explanation/limits-and-evaluation.md).
 
-What a consumer does with the documents afterwards is out of scope — wordsworth
-is the engine. Reference case: Woo-request handling for a Dutch municipality.
+## What you can do with it
 
-## Architecture
+| Task | How | Guide |
+|---|---|---|
+| **Anonymise** a document: every detected value becomes a code such as `[PERSON:fc796423]`, or `[PERSOON 1]` in the readable view | `POST /ingest`, then `GET /documents/{id}/anonymized` | [anonymise a document](docs/how-to/anonymise-a-document.md) |
+| **Get an anonymised PDF**: each page rebuilt from an image, with a labelled box (`[PERSOON 1]`) over every detected value and the rest of the text still searchable | `GET /documents/{id}/redacted.pdf` | [the anonymised PDF](docs/how-to/pdf-redaction.md) |
+| **Pseudonymise reversibly**, then **reveal** one type for one person: keys per type, encrypted values, grants with an expiry, every reveal audited | `POST /grants`, `POST /documents/{id}/reveal` | [pseudonymise and reveal](docs/how-to/pseudonymise-and-reveal.md) |
+| **Search and rank** by words (BM25) and by meaning (bge-m3 embeddings, fused with RRF), ask a question over a dossier, export a ranking | `GET /search`, `/hybrid`, `/ask`, `/export/ranking.csv` | [search and rank](docs/how-to/search-and-rank.md) |
+| **Pseudonymise a CSV** column by column with the same keys as the documents | `POST /datasets/pseudonymize` | [dataset pseudonymisation](docs/how-to/dataset-pseudonymisation.md) |
+| **Follow the audit trail**: every state change, detection count, reveal and deletion, with no clear value in it | `GET /documents/{id}` (`steps`) | [how Wordsworth works](docs/explanation/how-wordsworth-works.md#the-audit-chain) |
+| **Export keys** | not built yet | [export keys](docs/how-to/export-keys.md) |
 
-One linear pipeline, with a read surface beside it:
+Every endpoint, with an example request and response on synthetic data:
+[API reference](docs/reference/api.md). How the pieces fit together, with a
+diagram: [how Wordsworth works](docs/explanation/how-wordsworth-works.md).
 
+## Quick start: the demo on synthetic data
+
+The local demo runs the real API and console over 30 synthetic letters, with
+in-process stand-ins for OpenSearch, Ollama, OpenBao, S3 and OpenAnonymiser.
+It shows what the pages and the API do; it does not show detection or ranking
+quality (the stand-in detector knows only the values the seed wrote).
+
+You need Python 3.12+, [`uv`](https://docs.astral.sh/uv/) and a local
+PostgreSQL with a role `wordsworth` that may create databases.
+
+```sh
+git clone https://github.com/MWest2020/wordsworth && cd wordsworth
+uv sync
+psql postgresql://wordsworth:wordsworth@127.0.0.1/postgres -c 'CREATE DATABASE wordsworth_demo'
+uv run python tools/demo/serve_local.py \
+    --database-url postgresql+psycopg://wordsworth:wordsworth@127.0.0.1/wordsworth_demo \
+    --port 8765 --reset
 ```
-  PDF corpus
-      │
-      ▼
-  ingest ──▶ text extraction ──▶ de-identify ──▶ store ──▶ index
-                                      │
-                                      ├── deterministic, in-process:
-                                      │   BSN (11-proef), IBAN (mod-97), e-mail
-                                      └── entity PII over HTTP:
-                                          OpenAnonymiser (GLiNER) service
 
-  ┌──────────────────────────────────────────────────────────────┐
-  │ object store (S3)   audit + state (PostgreSQL)               │
-  │ search index (OpenSearch)   embeddings (Ollama, bge-m3)      │
-  └──────────────────────────────────────────────────────────────┘
-      ▲
-  HTTP API ── state · metrics · search · hybrid · ask · console
+It prints two API keys (new on every start) and a document id. Then:
+
+```sh
+export K=<the key printed for mark>
+curl -s -H "X-API-Key: $K" "http://127.0.0.1:8765/search?q=parkeervergunning&dossier=alle"
+curl -s -H "X-API-Key: $K" "http://127.0.0.1:8765/documents/<document id>/anonymized?view=legible"
 ```
 
-- **De-identification is two layers, and the second one is remote.** The
-  deterministic detectors run in-process; entity PII (names, places,
-  organisations) comes from the OpenAnonymiser service over HTTP, so no
-  torch/spaCy/GLiNER lives in wordsworth itself. Service unreachable is a **hard
-  failure** — never an un-anonymised document passing through.
-- **The audit trail IS the state machine.** There is no workflow engine: every
-  step transition is an append-only, hash-chained audit record, and
-  `documents.current_state` is derived from the most recent one rather than
-  stored as a mutable column.
-- **Pseudonymisation sits before indexing.** Tokens reach the index; values
-  never do. Resolving a token back is a separate, authorised act with its own
-  audit record.
-- **Every adapter sits behind a driver seam** — object store, key/mapping store,
-  search, embeddings, anonymisation — so a backend can be swapped without
-  touching the pipeline.
-- **One image, three entrypoints:** the API (default), `wordsworth-init`
-  (schema), `wordsworth-ingest` (corpus run).
+Or open `http://127.0.0.1:8765/console/login`, paste the key, and use the
+console. The interactive API docs are at `/docs`. The demo refuses uploads on
+purpose; see [the local demo](docs/how-to/local-demo.md) for what is real and
+what is a stand-in.
 
-Where it runs is a deployment question, not a product one; see
-[`deploy/`](deploy/README.md).
+## Running it for real
+
+A real installation needs PostgreSQL, S3-compatible storage (SeaweedFS or
+Ceph RGW), OpenSearch, Ollama with `bge-m3`, an
+[OpenAnonymiser](https://github.com/ConductionNL/openanonymiser_light)
+service for the model layer, and OpenBao for the keys. The manifests and the
+runbook are under [`deploy/`](deploy/README.md). The `wordsworth` command-line
+client (Python 3 standard library only) ingests a directory and runs searches:
+
+```sh
+scripts/install-cli.sh --url http://<api-host>:8000
+export WORDSWORTH_API_KEY=<your key>           # from your secret store
+wordsworth ingest ./corpus --dossier "Mijn dossier"
+wordsworth hybrid "vergunning" --dossier "Mijn dossier"   # or --dossier alle
+```
+
+All commands: [CLI reference](docs/reference/cli.md).
 
 ## Principles
 
-- Boring and auditable over fast or clever.
-- No PII in the search index. Anonymization is irreversible; pseudonymization is
-  controlled and reversible, and sits *before* indexing.
-- Append-only, tamper-evident audit trail over every transformation, from day one.
-- Local inference only — embeddings and any LLM run locally; no cloud APIs in the
-  critical path.
-- A failed embedding is a hard error, never a silent fallback.
+- **No clear personal data in the index.** Pseudonymisation happens before
+  indexing; the index and the embeddings see codes only.
+- **No silent fallbacks.** The model service down, an embedding failing, a
+  value that cannot be located on the PDF page: each is a hard error, never a
+  document that passes through half done.
+- **The audit trail is the state machine.** There is no workflow engine; a
+  document's state is derived from its latest audit record.
+- **Local inference only**, and every adapter (storage, search, embeddings,
+  anonymisation, keys) behind a driver seam.
+- **Boring and auditable** over fast or clever.
 
-## Status
-
-Proof-of-concept, under construction. PoC scope: ingest + extraction +
-anonymization, one corpus indexed and searchable via API with a closing audit
-trail. Design and delta specs live under `openspec/`.
-
-## Usage
-
-Deploy with the manifests + runbook under [`deploy/`](deploy/README.md). Once the
-API is running it serves interactive docs at `/docs` (Swagger) and `/redoc`.
-
-### CLI (`wordsworth`)
-
-A dependency-free client for the HTTP API (`src/wordsworth/client.py` — stdlib
-only, so it runs anywhere with Python 3, no install of the package needed).
-
-```bash
-# put it on PATH as `wordsworth` (saves the API URL to config; env/--url override)
-scripts/install-cli.sh --url http://<api-host>:8000
-
-# or set/inspect the persistent config yourself
-wordsworth config --url http://<api-host>:8000   # ~/.config/wordsworth/config.yaml
-wordsworth config --show
-
-wordsworth health                                   # {"status": "ok"}
-wordsworth ingest ./corpus                           # a PDF file or a directory
-wordsworth ingest ./corpus --batch 5                 # smaller batches (slow CPU)
-wordsworth ingest ./corpus --all                     # upload every file, not just *.pdf
-wordsworth search "vergunning"                       # BM25
-wordsworth hybrid "vergunning"                       # BM25 + vector (relevance)
-wordsworth ask "wat zijn de kosten?" --dossier alle  # RAG answer via the local LLM
-wordsworth state <document-id>                       # current pipeline state
-wordsworth meta <document-id>                        # duration, PII counts, step trail
-```
-
-With API-key authentication on, give the CLI its key through the environment
-(`export WORDSWORTH_API_KEY=…`, from your secret store) or as `api_key` in the
-config file; it is sent as `X-API-Key`. There is no flag for it, so it stays out
-of shell history ([details](docs/reference/cli.md#api-key)).
-
-Without the install step, point at the API per call or via the environment:
-
-```bash
-wordsworth --url http://<api-host>:8000 ingest ./corpus
-# or
-export WORDSWORTH_API_URL=http://<api-host>:8000
-wordsworth ingest ./corpus
-```
-
-`ingest` walks a directory recursively (`*.pdf`, or `--all`) and uploads to
-`POST /ingest` in batches, printing a per-file result and an `X/Y indexed`
-summary. A file that fails does not abort the batch. See `wordsworth --help` and
-[`docs/reference/cli.md`](docs/reference/cli.md).
+The contract every contributor and agent works to is [AGENTS.md](AGENTS.md).
+Design changes follow OpenSpec under [`openspec/`](openspec/). The plan for an
+API backbone, a web UI and more evaluation is in
+[roadmap: backbone and UI](docs/explanation/roadmap-backbone-and-ui.md).
 
 ## Reused components
 
-- [OpenAnonymiser](https://github.com/ConductionNL/openanonymiser_light) — anonymization adapter.
-- [zeef](https://github.com/MWest2020/zeef) — ranking component (local Ollama embeddings, cosine).
+- [OpenAnonymiser](https://github.com/ConductionNL/openanonymiser_light)
+  (EUPL-1.2): the model layer (spaCy plus GLiNER), reached over HTTP as a
+  separate service and never linked in.
+- [zeef](https://github.com/MWest2020/zeef) (MIT): ranking and clustering.
 
-## License
+## Licence
 
-MIT — see [LICENSE](LICENSE).
+MIT, see [LICENSE](LICENSE).

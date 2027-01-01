@@ -1,6 +1,6 @@
 ---
 status: draft
-last_reviewed: 2026-12-03
+last_reviewed: 2027-01-01
 ---
 
 # wordsworth docs
@@ -20,6 +20,23 @@ default through OpenAnonymiser/Presidio. In Dutch write "anonimiseren" /
 "geanonimiseerd"; in English "anonymise" / "anonymised", not "redacted".
 Paths, routes and code identifiers such as `redacted.pdf` are API contracts
 and keep their names.
+
+## Start here
+
+- [How Wordsworth works](explanation/how-wordsworth-works.md): the pipeline end
+  to end, with a diagram: ingest, detection, pseudonymisation and keys, the
+  index, search, reveal, the audit chain, the anonymised PDF.
+- [API reference](reference/api.md): every endpoint by task, who may call it,
+  an example request and response on synthetic data.
+- How-tos: [anonymise a document](how-to/anonymise-a-document.md),
+  [pseudonymise and reveal](how-to/pseudonymise-and-reveal.md),
+  [search and rank](how-to/search-and-rank.md),
+  [export keys](how-to/export-keys.md) (not built yet).
+- [Limits and evaluation](explanation/limits-and-evaluation.md): what has been
+  measured, on what, and what has not been tested.
+- [Roadmap: backbone and UI](explanation/roadmap-backbone-and-ui.md): the plan
+  for an API backbone, a web UI, any file type, key export and more
+  evaluation, with dates.
 
 ## Sections
 

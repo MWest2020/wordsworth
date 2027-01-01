@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+### Documentation
+
+- **Community-ready docs.** A new README (what Wordsworth is, what you can do,
+  a quick start on synthetic data), how Wordsworth works with a diagram, an API
+  reference with every endpoint and synthetic examples, how-tos for
+  anonymising, pseudonymising and revealing, searching and ranking, and key
+  export (not built yet), an honest limits-and-evaluation page, and a plan
+  with dates for the API backbone, the web UI and more evaluation.
+
 ### Changed
 
 - **Text says anonymised, not blacked out.** Console and share pages
