@@ -15,6 +15,8 @@
       rendered PDF, with the stored spelling also on the page; `ß`/`ss` refused.
 
 ## 3. Verify
-- [ ] 3.1 Read-only dry run over the production documents, counts only.
+- [x] 3.1 Read-only dry run over the production documents, counts only.
+      1 Jan 2027, in the api pod, in memory: 409 compared, 409 with the same
+      boxes as the deployed code, 0 newly refused; 0 maps kept after a refusal.
 - [ ] 3.2 After the deploy and Mark's word: the api runs the new image and the
       anonymised PDFs still answer as before; then archive.
