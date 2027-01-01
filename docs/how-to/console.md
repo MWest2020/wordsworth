@@ -1,6 +1,6 @@
 ---
 status: draft
-last_reviewed: 2026-12-22
+last_reviewed: 2027-01-01
 ---
 
 # Reading the console
@@ -8,6 +8,9 @@ last_reviewed: 2026-12-22
 A screen for looking at what the pipeline produced: the documents, the
 pseudonymised text with its tokens marked, and the combinations of PII types
 someone judged to identify together.
+
+Every console page, the sign-in page included, has a "Documentatie" link at the
+foot that opens [this documentation](../index.md) on GitHub.
 
 ## Running it
 
