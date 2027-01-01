@@ -17,7 +17,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from itertools import groupby
 
-from .locate_patterns import locate_pattern
+from .locate_patterns import fold, locate_pattern
 from .pdf_text import Char, page_chars
 from .pdfium_lock import locked_pdf
 from .pseudonym_registry import tokens_in
@@ -163,12 +163,14 @@ def build_box_map(
     reveal of the outer type does not show it.
 
     Raises :class:`ValueNotLocatedError` on the first token located fewer
-    times than it occurs in ``anonymized_text``, and on a token there that has
-    no value in ``items`` at all — no partial box map is ever returned."""
+    times than it occurs in ``anonymized_text``, on a token there that has no
+    value in ``items`` at all, and (as 0 located) on a value the page also
+    spells in a way no pattern covers — no partial box map is ever returned."""
     values = dict(items)
     for token in sorted(tokens_in(anonymized_text) - values.keys()):
         raise ValueNotLocatedError(token, anonymized_text.count(token), 0)
     text, where = _document(pdf_bytes)
+    folded = fold(text)
     boxes: list[Box] = []
     for token, value in items:
         expected = anonymized_text.count(token)
@@ -177,6 +179,8 @@ def build_box_map(
         for m in pattern.every(text) if pattern else ():
             boxes.extend(_boxes_of_match(
                 m.group(), where[m.start():m.end()], pattern.owners(m, token)))
+        if pattern and pattern.missed(text, folded):
+            found = 0
         if found < expected:
             raise ValueNotLocatedError(token, expected, found)
     return boxes

@@ -9,12 +9,15 @@ this token (box-every-spelling, design.md). Matching more only paints more;
 matching less is what the count check in `pdf_boxes` refuses.
 
 Per type, as `normalization.RULES` compares values: casefold types ignore case,
-POSTCODE ignores whitespace, dates match in every numeric format the date rule
-reads as the same day, anything else is exact but for how an accent is encoded.
-Words may be apart by any whitespace, or none, because a line or page break can
-stand between them. Known exception: a case pair that changes length (``ß`` and
-``ss``) is one token and not one pattern; such a document is refused unless the
-count happens to be met.
+POSTCODE ignores case and whitespace, BSN ignores dots, dashes, whitespace and
+the zeros that pad it to nine digits, dates match in every numeric format the
+date rule reads as the same day, anything else is exact but for how an accent is
+encoded. Words may be apart by any whitespace, or none, because a line or page
+break can stand between them.
+
+One case no pattern covers: a character that folds to more than one (``ß`` and
+``ss``, the ligature ``ﬁ`` and ``fi``) is one token in both spellings. It is
+refused, in the value (`locate_pattern`) and on the page (`Located.missed`).
 """
 from __future__ import annotations
 
@@ -23,7 +26,7 @@ import unicodedata
 from dataclasses import dataclass
 from typing import Iterator
 
-from .normalization import RULES, _casefold, _date, _postcode, normalize
+from .normalization import RULES, _bsn, _casefold, _date, _postcode, normalize
 from .pseudonymizer import _PSEUDONYM_RE, label_of
 
 
@@ -34,6 +37,8 @@ class Located:
 
     regex: re.Pattern[str]
     inner: dict[str, str]
+    #: Whether any part of the value is compared without regard to case.
+    folds: bool = False
 
     def every(self, text: str) -> Iterator[re.Match[str]]:
         """Every match, overlapping ones too. Two spellings of one date can
@@ -48,6 +53,12 @@ class Located:
         """How many matches stand apart: overlapping ones are one place."""
         return sum(1 for _ in self.regex.finditer(text))
 
+    def missed(self, text: str, folded: str) -> bool:
+        """Whether ``folded`` (`fold` of ``text``) has the value more often than
+        ``text`` itself: then the page also spells it in a way this pattern does
+        not see, and the count check alone could be met by the other places."""
+        return self.folds and self.count(folded) > self.count(text)
+
     def owners(self, match: re.Match[str], token: str) -> list[str]:
         """The token each character of ``match`` belongs to."""
         out = [token] * (match.end() - match.start())
@@ -55,6 +66,19 @@ class Located:
             start, end = match.span(group)
             out[start - match.start():end - match.start()] = [owner] * (end - start)
         return out
+
+
+def fold(text: str) -> str:
+    """``text`` as the casefold rule compares it."""
+    return unicodedata.normalize("NFC", text).casefold()
+
+
+def _ignores_case(label: str) -> bool:
+    return RULES.get(label) in (_casefold, _postcode)
+
+
+def _fold_changes_length(value: str) -> bool:
+    return any(len(c.casefold()) != 1 for c in unicodedata.normalize("NFC", value))
 
 
 def _char(c: str) -> str:
@@ -87,11 +111,30 @@ def _date_spellings(value: str) -> str | None:
                      rf"{d}\.{m}\.{y}", rf"{y}{m}{d}"])
 
 
-def _body(label: str, value: str) -> str:
-    """The pattern for a value with no token inside it."""
+def _bsn_spellings(value: str) -> str | None:
+    """Every spelling `normalization._bsn` reads as the same number, or None
+    when the value is no number (then only its own text counts)."""
+    number = normalize("BSN", value)
+    if not number.isdigit():
+        return None
+    # Longer than nine digits is never padded: then its zeros are its own.
+    digits = number if len(number) > 9 else number.lstrip("0") or "0"
+    padding = max(0, 9 - len(digits))
+    sep = r"[.\s-]*"
+    return rf"(?:0{sep}){{0,{padding}}}" + sep.join(map(re.escape, digits))
+
+
+def _body(label: str, value: str, whole: bool = True) -> str:
+    """The pattern for a value with no token inside it. Not ``whole``: a part of
+    a value that has one, which the BSN rule does not read as a number."""
     rule = RULES.get(label)
     if rule is _postcode:
-        return r"\s*".join(re.escape(c) for c in value if not c.isspace())
+        chars = "".join(unicodedata.normalize("NFC", value).split())
+        return "(?i:" + r"\s*".join(map(_char, chars)) + ")"
+    if rule is _bsn and whole:
+        spellings = _bsn_spellings(value)
+        if spellings is not None:
+            return spellings
     if rule is _date:
         spellings = _date_spellings(value)
         if spellings is not None:
@@ -110,24 +153,34 @@ def _edges(value: str) -> tuple[str, str]:
 
 def locate_pattern(token: str, value: str, inner: dict[str, str]) -> Located | None:
     """The pattern for ``value``, or None when nothing can be looked for: an
-    empty value, or a token inside it whose own value is not in ``inner`` (or
-    has a token inside it again). The caller treats None as not located."""
+    empty value, a token inside it whose own value is not in ``inner`` (or has a
+    token inside it again), or a value whose length changes when its case is
+    folded. The caller treats None as not located."""
     if not value.strip():
         return None
+    label = label_of(token)
+    folds = _ignores_case(label)
+    if folds and _fold_changes_length(value):
+        return None
+    whole = _PSEUDONYM_RE.search(value) is None
     parts, groups, pos = [], {}, 0
     expanded = value
     for m in _PSEUDONYM_RE.finditer(value):
         clear = inner.get(m.group(0), "")
         if not clear.strip() or _PSEUDONYM_RE.search(clear):
             return None
+        if _ignores_case(label_of(m.group(0))):
+            if _fold_changes_length(clear):
+                return None
+            folds = True
         if value[pos:m.start()].strip():
-            parts.append(_body(label_of(token), value[pos:m.start()]))
+            parts.append(_body(label, value[pos:m.start()], whole))
         name = f"t{len(groups)}"
         groups[name] = m.group(0)
         parts.append(f"(?P<{name}>{_body(label_of(m.group(0)), clear)})")
         expanded = expanded.replace(m.group(0), clear)
         pos = m.end()
     if value[pos:].strip():
-        parts.append(_body(label_of(token), value[pos:]))
+        parts.append(_body(label, value[pos:], whole))
     before, after = _edges(expanded)
-    return Located(re.compile(before + r"\s*".join(parts) + after), groups)
+    return Located(re.compile(before + r"\s*".join(parts) + after), groups, folds)

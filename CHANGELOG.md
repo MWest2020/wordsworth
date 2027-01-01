@@ -17,6 +17,11 @@
 
 ### Security
 
+- **An anonymised PDF could still show a value that was replaced in the text**
+  (#668, #669). When a run cannot locate a value, the document's earlier box map
+  is now removed with it; it stayed in service before. A BSN is located with any
+  separators and padding, a postcode in any case, and a value with `ß`/`ss` is
+  refused. Nothing changes for a document until it is processed again.
 - **`reveal` and `reveal.pdf` told an uncovered caller whether a document
   exists, is deleted, or which copy survives it** (#487, found by the
   security review of #485). Both routes now decide the grant
