@@ -112,8 +112,13 @@ def compute_box_map(
     cannot be located — write a `value-not-located` audit record and persist
     nothing (no partial box map, ever; the null-vector rule applied here).
 
+    A refusal also removes the map an earlier run left. That map was made for
+    the text before this one, so it covers nothing this run found new, and
+    `box_map_status` would still call it current: it compares lists, not texts.
+
     Returns the persisted `BoxMap`, or `None` when a value could not be
-    located (the caller's transaction still commits the audit record)."""
+    located (the caller's transaction commits the removal and the audit record
+    together)."""
     tokens = pseudonym_registry.registered(session, document_id) & \
         pseudonym_registry.tokens_in(anonymized_text)
     values = _clear_values(tokens, key_provider, mapping_store)
@@ -125,6 +130,10 @@ def compute_box_map(
     try:
         boxes = build_box_map(pdf_bytes, anonymized_text, list(values.items()), inner)
     except ValueNotLocatedError as exc:
+        earlier = session.get(BoxMap, document_id)
+        if earlier is not None:
+            session.delete(earlier)
+            session.flush()
         audit.append(
             session, document_id=document_id,
             from_state=state.value, to_state=state.value,

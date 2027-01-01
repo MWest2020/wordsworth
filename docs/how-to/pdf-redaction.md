@@ -1,6 +1,6 @@
 ---
 status: draft
-last_reviewed: 2026-12-31
+last_reviewed: 2027-01-01
 ---
 
 # Runbook: the anonymised PDF
@@ -91,10 +91,18 @@ the first spelling of a token, from whichever document came first, so the page
 can have another one. Matching follows the type's normalisation rule:
 
 - casefold types (PERSON, ORGANIZATION, LOCATION, EMAIL): any case;
-- POSTCODE: any whitespace;
+- POSTCODE: any case and any whitespace;
+- BSN: any dots, dashes or whitespace between the digits, with or without the
+  zeros that pad it to nine (`1234.56.782`, `1234 56 782`);
 - a date: every numeric format that normalises to the same day (`5-6-2022`,
   `05/06/2022`, `2022-06-05`, `20220605`);
 - every other type: exact. An accent matches composed or decomposed.
+
+One case is refused instead of matched: a character that becomes two when case
+is ignored, such as `ß` and `ss`, or the ligature `ﬁ` and `fi`. Both spellings
+are one token, but no pattern finds the one from the other. A document is
+refused (0 located) when a stored value has such a character, or when the page
+spells a stored value with one. Elsewhere on the page it does no harm.
 
 Line breaks and page breaks act as a word separator, and a value's words match
 with optional whitespace between them. So a value over two lines or two pages
@@ -111,7 +119,10 @@ whole-word match count of its value in the positioned text. When it is not,
 or when the token's mapping or key is gone (0 located),
 the run writes a `value-not-located` audit record (the PII type and the two
 counts, never the value) and persists no box map — a partly-anonymised PDF is
-never produced. The endpoint then answers 409 until a later run (after a
+never produced. It also removes the box map of an earlier run, in the same
+transaction (box-map-safety, #668): that map does not cover what this run found.
+A PDF cached from it stays in the object store until the document is deleted,
+but without the map it is not served. The endpoint then answers 409 until a later run (after a
 text/lists change) locates it. `POST /reprocess` (see
 [reversible backfill](reversible-backfill.md)) lists every `value-not-located`
 outcome it hits in its `problems` response, by document, PII type and the
