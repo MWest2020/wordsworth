@@ -531,3 +531,14 @@ def test_all_requested_is_not_shown_letter_by_letter(session):
     for rij in reveal_history(session, d.id):
         assert rij["alles_gevraagd"] is True
         assert rij["unresolved"] == [], rij["unresolved"]
+
+
+# --- documentation ---------------------------------------------------------
+
+def test_the_documentation_is_linked_before_and_after_signing_in(session_factory):
+    c = TestClient(create_app(session_factory=session_factory, api_keys=KEYS),
+                   follow_redirects=False, base_url="https://testserver")
+    url = "https://github.com/MWest2020/wordsworth/blob/main/docs/index.md"
+    assert url in c.get("/console/login").text
+    c.post("/console/login", data={"key": "s3cret"})
+    assert url in c.get("/console/search").text

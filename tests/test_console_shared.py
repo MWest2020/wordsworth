@@ -192,7 +192,8 @@ def test_no_dead_end_from_gedeeld_or_the_document_page(session_factory):
     pages = [c.get("/console/gedeeld").text,
             c.get(f"/console/documents/{doc_id}").text]
     hrefs = {m for page in pages for m in _HREF.findall(page)
-            if not m.startswith("/console/static") and m != "/console/logout"}
+            if not m.startswith("/console/static") and m != "/console/logout"
+            and m != "https://github.com/MWest2020/wordsworth/blob/main/docs/index.md"}  # off-site: the docs
     assert hrefs
     for href in hrefs:
         assert c.get(href).status_code < 400, href
